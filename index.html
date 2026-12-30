@@ -68,6 +68,12 @@
   .nota{font-size:12px;color:var(--sub)}
   .salvo{font-size:12px;color:#c7f0d4}
   .fat-A{color:var(--az)}.fat-B{color:#7c3aed}
+  .gduas{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:1000px){.gduas{grid-template-columns:1fr}}
+  .gsvg{width:100%;height:auto;display:block}
+  .gsvg text{font:11px "Segoe UI",Calibri,Arial,sans-serif;fill:#374151}
+  .gleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:4px}
+  .gleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
   .vazio{padding:30px;text-align:center;color:var(--sub)}
   @media (max-width:700px){.grade{grid-template-columns:1fr 1fr}.grade .l3{grid-column:span 2}}
   @media print{.topo,.linha,.dir,.acoesCol{display:none!important}body{background:#fff}main{padding:0}}
@@ -93,7 +99,7 @@
   <div class="topo">
     <b>💰 Budget 2026 — Fatura "A"</b><span class="esp" id="atualizado"></span><span class="salvo" id="salvo"></span>
     <span style="display:flex;gap:4px;background:rgba(255,255,255,.12);padding:3px;border-radius:10px">
-      <button class="aba on" data-v="vBudget">📊 Budget</button><button class="aba" data-v="vLanc">🧾 Lançamentos</button></span>
+      <button class="aba on" data-v="vBudget">📊 Budget</button><button class="aba" data-v="vLanc">🧾 Lançamentos</button><button class="aba" data-v="vGraf">📈 Gráficos</button></span>
     <button class="bt2" id="btToken">🔑 Token</button>
     <button class="bt2" id="btSair">Sair</button>
   </div>
@@ -136,10 +142,31 @@
         <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
           <button class="bt3" id="btNovo">＋ Novo lançamento</button>
           <button class="bt2" id="btColar">📋 Colar do Excel</button>
+          <button class="bt2" id="btXlsx">⬆ Subir planilha (.xlsx)</button><input type="file" id="arqXlsx" accept=".xlsx,.xlsm,.xls,.csv" style="display:none">
           <button class="bt2" id="btCsv">⬇ Baixar (Excel)</button>
         </span>
       </div>
       <div class="tab"><table class="lanc" id="tabLanc"></table></div>
+    </div>
+    <!-- ===================== GRÁFICOS ===================== -->
+    <div id="vGraf" style="display:none">
+      <div class="linha">
+        <label style="margin:0">Período</label><select id="gAno"></select>
+        <select id="gCoord"></select>
+        <span class="nota">Gasto = lançamentos <b>APROVADOS</b> de Fatura A com Reembolso NÃO (os que descontam do saldo), pelo Mês Aprovação.</span>
+      </div>
+      <div class="cards" id="gCards"></div>
+      <div class="caixa bloco"><h2>📊 Budget x Gasto por mês <span class="q">— barra vermelha = passou do budget</span></h2><div id="g1"></div></div>
+      <div class="gduas">
+        <div class="caixa bloco"><h2>👥 Gasto por coordenação</h2><div id="g2"></div></div>
+        <div class="caixa bloco"><h2>🧱 Material x Serviço</h2><div id="g3"></div></div>
+      </div>
+      <div class="gduas">
+        <div class="caixa bloco"><h2>🏷 Gasto por tipo <span class="q">— no período</span></h2><div id="g4"></div></div>
+        <div class="caixa bloco"><h2>↩ Fora do saldo por mês <span class="q">— Reembolso SIM e Fatura B</span></h2><div id="g5"></div></div>
+      </div>
+      <div class="caixa bloco"><h2>📅 Resumo mês a mês</h2><div style="overflow:auto"><table class="quadro" id="gTab"></table></div></div>
+      <div class="caixa bloco"><h2>💸 Maiores lançamentos do período <span class="q">— top 10 que descontaram do saldo</span></h2><div style="overflow:auto"><table class="quadro" id="gTop"></table></div></div>
     </div>
   </main>
 </div>
@@ -176,6 +203,7 @@
 
 <datalist id="dl_tipo"></datalist>
 
+<script src="xlsx.full.min.js"></script>
 <script>
 (function(){
   'use strict';
@@ -334,7 +362,7 @@
   // abas
   $$('.aba').forEach(b => b.onclick = () => {
     $$('.aba').forEach(x => x.classList.toggle('on', x === b));
-    ['vBudget', 'vLanc'].forEach(v => { $('#' + v).style.display = v === b.dataset.v ? '' : 'none'; });
+    ['vBudget', 'vLanc', 'vGraf'].forEach(v => { $('#' + v).style.display = v === b.dataset.v ? '' : 'none'; });
     render();
   });
 
@@ -378,7 +406,7 @@
   }
 
   function render(){
-    if ($('#vBudget').style.display !== 'none') renderBudget(); else renderLanc();
+    if ($('#vBudget').style.display !== 'none') renderBudget(); else if ($('#vLanc').style.display !== 'none') renderLanc(); else renderGraf();
   }
 
   function renderBudget(){
@@ -570,8 +598,11 @@
     if ((m = s.match(/^(\d{4})-(\d{2})/))) return m[1] + '-' + m[2];
     const d = lerData(s); return d ? d.slice(0, 7) : '';
   }
-  function lerColado(txt){
-    const linhas = txt.split(/\r?\n/).filter(x => x.trim()).map(x => x.split('\t'));
+  function lerColado(txt){ return lerLinhas(txt.split(/\r?\n/).filter(x => x.trim()).map(x => x.split('\t'))); }
+  function lerLinhas(linhas0){
+    // acha a linha do cabeçalho (até a 15ª linha) — a que tem COORDENADOR e VALOR
+    const hi = linhas0.slice(0, 15).findIndex(l => { const c = l.map(semAc); return c.indexOf('COORDENADOR') >= 0 && c.some(h => h.indexOf('VALOR') === 0); });
+    const linhas = hi > 0 ? linhas0.slice(hi) : linhas0;
     if (!linhas.length) return { rs: [], erro: 'Nada colado.' };
     const cab = linhas[0].map(semAc);
     const col = (...nomes) => cab.findIndex(h => nomes.some(n => h === n || h.indexOf(n) === 0));
@@ -585,16 +616,39 @@
     }).filter(r => r.valor && r.coord);
     return { rs, erro: rs.length ? '' : 'Nenhuma linha com coordenador e valor.' };
   }
-  $('#btColar').onclick = () => { if (!tok()) return alert('Modo só leitura: clique em 🔑 Token.'); $('#colarTxt').value = ''; $('#colarPrev').textContent = ''; $('#erroColar').textContent = ''; $('#modalColar').style.display = ''; setTimeout(() => $('#colarTxt').focus(), 50); };
+  let PEND_IMPORT = null;
+  // NOVO (30/12/2026): subir a planilha acumulada (.xlsx) direto — lê a aba que tem Coordenador e Valor
+  $('#btXlsx').onclick = () => { if (!tok()) return alert('Modo só leitura: clique em 🔑 Token.'); $('#arqXlsx').value = ''; $('#arqXlsx').click(); };
+  $('#arqXlsx').onchange = async () => {
+    const f = $('#arqXlsx').files[0]; if (!f) return;
+    try {
+      if (!window.XLSX) throw new Error('Leitor de Excel não carregou (arquivo xlsx.full.min.js no repositório).');
+      const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellDates: false });
+      let melhor = null;
+      wb.SheetNames.forEach(n => {
+        const aoa = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).map(l => l.map(c => typeof c === 'number' ? String(c) : String(c ?? '')));
+        const r = lerLinhas(aoa); if (r.rs.length && (!melhor || r.rs.length > melhor.r.rs.length)) melhor = { n, r };
+      });
+      if (!melhor) throw new Error('Não achei nenhuma aba com as colunas Coordenador e Valor.');
+      PEND_IMPORT = melhor.r;
+      $('#colarTxt').value = ''; $('#erroColar').textContent = ''; $('#modalColar').style.display = '';
+      const rs = melhor.r.rs, novos = rs.filter(r => !r.req || !DADOS.lancamentos.some(x => x.req === r.req)).length;
+      const ms = Array.from(new Set(rs.map(r => r.mes).filter(Boolean))).sort();
+      $('#colarPrev').innerHTML = `📄 <b>${esc(f.name)}</b> · aba <b>${esc(melhor.n)}</b><br><b>${rs.length}</b> lançamento(s): <b>${novos}</b> novo(s), <b>${rs.length - novos}</b> atualizado(s) · total ${brl(rs.reduce((a, r) => a + r.valor, 0))}` +
+        (ms.length ? ` · de ${esc(mesTxt(ms[0]))} a ${esc(mesTxt(ms[ms.length - 1]))}` : '') + '<br>Clique em <b>💾 Importar</b> para gravar.';
+    } catch (e) { alert(e.message); }
+  };
+  $('#btColar').onclick = () => { if (!tok()) return alert('Modo só leitura: clique em 🔑 Token.'); PEND_IMPORT = null; $('#colarTxt').value = ''; $('#colarPrev').textContent = ''; $('#erroColar').textContent = ''; $('#modalColar').style.display = ''; setTimeout(() => $('#colarTxt').focus(), 50); };
   $('#cCancelar').onclick = () => { $('#modalColar').style.display = 'none'; };
   $('#colarTxt').oninput = () => {
+    PEND_IMPORT = null;
     const { rs, erro } = lerColado($('#colarTxt').value);
     const novos = rs.filter(r => !r.req || !DADOS.lancamentos.some(x => x.req === r.req)).length;
     $('#colarPrev').innerHTML = rs.length ? `<b>${rs.length}</b> lançamento(s) lido(s): <b>${novos}</b> novo(s), <b>${rs.length - novos}</b> atualizado(s) · total ${brl(rs.reduce((a, r) => a + r.valor, 0))}` : '';
     $('#erroColar').textContent = $('#colarTxt').value.trim() ? erro : '';
   };
   $('#cSalvar').onclick = async () => {
-    const { rs, erro } = lerColado($('#colarTxt').value);
+    const { rs, erro } = PEND_IMPORT && !$('#colarTxt').value.trim() ? PEND_IMPORT : lerColado($('#colarTxt').value);
     if (!rs.length) { $('#erroColar').textContent = erro; return; }
     const copia = JSON.parse(JSON.stringify(DADOS.lancamentos));
     rs.forEach(r => {
@@ -608,6 +662,112 @@
     catch (e) { DADOS.lancamentos = copia; $('#erroColar').textContent = e.message; }
     $('#cSalvar').disabled = false;
   };
+
+  // ---------- gráficos (NOVO 30/12/2026) ----------
+  const COR = { orc: '#b8c7dc', gasto: '#e07b00', estouro: '#c8102e', saldo: '#16803c', mat: '#47a9c4', serv: '#1b365d', reemb: '#7c3aed', fatB: '#c4b5fd' };
+  const COR_COORD = ['#1b365d', '#47a9c4', '#7c3aed', '#16803c', '#e07b00', '#9ca3af'];
+  const kfmt = v => { const a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1e6 ? (a / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : a >= 1e3 ? (a / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : a.toLocaleString('pt-BR', { maximumFractionDigits: 0 })); };
+  function budgetDoMes(m, coord){
+    const B = budgetBase(m).b; let t = 0;
+    TAREFAS.forEach(tf => { const T = B.tarefas[tf.id]; if (!T) return; DADOS.coords.forEach(c => { if (!coord || c === coord) t += T.total * Number(T.pct[c] ?? 0) / 100; }); });
+    return Math.round(t * 100) / 100;
+  }
+  // barras por mês: series = [{nome, cor, vals[], corPor?(i,v)}]; empilha se stack
+  function graficoBarras(meses, series, op){
+    op = op || {};
+    const W = op.w || 900, H = op.h || 260, ml = 58, mr = 12, mt = 18, mb = 34, n = meses.length || 1;
+    const tot = meses.map((_, i) => op.stack ? series.reduce((a, s) => a + (s.vals[i] || 0), 0) : Math.max(...series.map(s => s.vals[i] || 0)));
+    const max = Math.max(1, ...tot, ...(op.linha ? op.linha.vals : [])) * 1.12;
+    const y = v => mt + (H - mt - mb) * (1 - v / max), gw = (W - ml - mr) / n;
+    let g = '';
+    for (let k = 0; k <= 4; k++) { const v = max / 1.12 * k / 4, yy = y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${yy}" y2="${yy}" stroke="#eef1f5"/><text x="${ml - 6}" y="${yy + 4}" text-anchor="end">${kfmt(v)}</text>`; }
+    meses.forEach((m, i) => {
+      const x0 = ml + gw * i;
+      if (op.stack) {
+        let base = 0; const bw = Math.min(46, gw * .62), x = x0 + (gw - bw) / 2;
+        series.forEach(s => { const v = s.vals[i] || 0; if (!v) return; g += `<rect x="${x}" y="${y(base + v)}" width="${bw}" height="${y(base) - y(base + v)}" fill="${s.cor}" rx="2"><title>${esc(mesTxt(m))} · ${esc(s.nome)}: ${brl(v)}</title></rect>`; base += v; });
+        if (base) g += `<text x="${x + bw / 2}" y="${y(base) - 4}" text-anchor="middle" font-weight="700">${kfmt(base)}</text>`;
+      } else {
+        const ns = series.length, bw = Math.min(30, gw * .78 / ns);
+        series.forEach((s, j) => {
+          const v = s.vals[i] || 0, x = x0 + (gw - bw * ns) / 2 + j * bw, cor = s.corPor ? s.corPor(i, v) : s.cor;
+          g += `<rect x="${x}" y="${y(v)}" width="${bw - 2}" height="${Math.max(0, y(0) - y(v))}" fill="${cor}" rx="2"><title>${esc(mesTxt(m))} · ${esc(s.nome)}: ${brl(v)}</title></rect>`;
+          if (s.rotulo && v) g += `<text x="${x + bw / 2 - 1}" y="${y(v) - 4}" text-anchor="middle" font-weight="700" fill="${cor}">${kfmt(v)}</text>`;
+        });
+      }
+      g += `<text x="${x0 + gw / 2}" y="${H - mb + 16}" text-anchor="middle">${esc(mesCurto(m))}</text>`;
+    });
+    if (op.linha) {
+      const pts = op.linha.vals.map((v, i) => `${ml + gw * i + gw / 2},${y(v)}`).join(' ');
+      g += `<polyline points="${pts}" fill="none" stroke="${op.linha.cor}" stroke-width="2.5"/>` + op.linha.vals.map((v, i) => `<circle cx="${ml + gw * i + gw / 2}" cy="${y(v)}" r="3.5" fill="${op.linha.cor}"><title>${esc(mesTxt(meses[i]))} · ${esc(op.linha.nome)}: ${brl(v)}</title></circle>`).join('');
+    }
+    g += `<line x1="${ml}" x2="${W - mr}" y1="${y(0)}" y2="${y(0)}" stroke="#9ca3af"/>`;
+    const leg = series.map(s => `<span><i style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('') + (op.linha ? `<span><i style="background:${op.linha.cor};height:3px;vertical-align:3px"></i>${esc(op.linha.nome)}</span>` : '') + (op.legExtra || '');
+    return `<svg class="gsvg" viewBox="0 0 ${W} ${H}" role="img">${g}</svg><div class="gleg">${leg}</div>`;
+  }
+  function graficoHoriz(itens, cor){
+    if (!itens.length) return '<p class="vazio">Sem dados no período.</p>';
+    const W = 560, lh = 28, ml = 140, mr = 96, H = itens.length * lh + 8, max = Math.max(...itens.map(x => x.v)) || 1;
+    return `<svg class="gsvg" viewBox="0 0 ${W} ${H}">` + itens.map((x, i) => { const w = (W - ml - mr) * x.v / max, yy = 4 + i * lh;
+      return `<text x="${ml - 8}" y="${yy + 16}" text-anchor="end">${esc(x.n.length > 24 ? x.n.slice(0, 23) + '…' : x.n)}</text><rect x="${ml}" y="${yy + 4}" width="${Math.max(2, w)}" height="${lh - 9}" fill="${cor}" rx="3"><title>${esc(x.n)}: ${brl(x.v)}</title></rect><text x="${ml + w + 6}" y="${yy + 16}" font-weight="700">${brl(x.v)}</text>`; }).join('') + '</svg>';
+  }
+  function renderGraf(){
+    const L = DADOS.lancamentos;
+    const todos = Array.from(new Set(L.map(mesDoLanc).filter(Boolean).concat(Object.keys(DADOS.meses)))).sort();
+    const anos = Array.from(new Set(todos.map(m => m.slice(0, 4)))).sort().reverse();
+    const selA = $('#gAno').value || '12';
+    $('#gAno').innerHTML = `<option value="12">Últimos 12 meses</option><option value="tudo">Tudo</option>` + anos.map(a => `<option value="${a}">${a}</option>`).join('');
+    $('#gAno').value = selA;
+    const selC = $('#gCoord').value;
+    $('#gCoord').innerHTML = '<option value="">Todas as coordenações</option>' + DADOS.coords.map(c => `<option value="${esc(c)}"${c === selC ? ' selected' : ''}>${esc(c)}</option>`).join('');
+    const coord = $('#gCoord').value;
+    let meses = todos.filter(m => m <= addMes(mesAtual(), 1));
+    if (selA === '12') { const ini = addMes(mesAtual(), -11); meses = meses.filter(m => m >= ini && m <= mesAtual()); }
+    else if (selA !== 'tudo') meses = meses.filter(m => m.slice(0, 4) === selA);
+    if (!meses.length) meses = [mesAtual()];
+    const LP = L.filter(l => meses.indexOf(mesDoLanc(l)) >= 0 && (!coord || l.coord === coord));
+    const soma = f => meses.map(m => LP.filter(l => mesDoLanc(l) === m && f(l)).reduce((a, l) => a + num(l.valor), 0));
+    const gasto = soma(l => aprovado(l) && desconta(l)), orc = meses.map(m => budgetDoMes(m, coord));
+    const pend = soma(l => semAc(l.aprovacao) === 'PENDENTE' && desconta(l));
+    const reemb = soma(l => aprovado(l) && reembolso(l)), fatB = soma(l => aprovado(l) && !reembolso(l) && faturaDe(l) === 'B');
+    const mat = soma(l => aprovado(l) && desconta(l) && tarefaDe(l) === '09'), serv = soma(l => aprovado(l) && desconta(l) && tarefaDe(l) === '08');
+    const totG = gasto.reduce((a, v) => a + v, 0), totO = orc.reduce((a, v) => a + v, 0);
+    const mesesComGasto = gasto.filter(v => v > 0).length || 1, iMax = gasto.indexOf(Math.max(...gasto));
+    const estouros = meses.filter((m, i) => gasto[i] > orc[i] && orc[i] > 0).length;
+    const fora = reemb.concat(fatB).reduce((a, v) => a + v, 0);
+    // projeção do mês atual: ritmo diário até hoje
+    const iAt = meses.indexOf(mesAtual()), dia = +hoje().slice(8), diasMes = new Date(+mesAtual().slice(0, 4), +mesAtual().slice(5, 7), 0).getDate();
+    const proj = iAt >= 0 && dia > 0 ? gasto[iAt] / dia * diasMes : null;
+    $('#gCards').innerHTML =
+      `<div class="card"><h3>Budget no período</h3><div class="v">${brl(totO)}</div><div class="s">${meses.length} mês(es)${coord ? ' · ' + esc(coord) : ''}</div></div>` +
+      `<div class="card g"><h3>Gasto no período</h3><div class="v">${brl(totG)}</div><div class="s"><b>${pctTxt(totO ? Math.round(totG / totO * 1000) / 10 : 0)}</b> do budget</div></div>` +
+      `<div class="card ${totO - totG < 0 ? 'neg' : 'ok'}"><h3>Saldo acumulado</h3><div class="v">${brl(totO - totG)}</div><div class="s">${estouros ? `<b style="color:var(--vm)">${estouros} mês(es) acima do budget</b>` : 'nenhum mês acima do budget'}</div></div>` +
+      `<div class="card"><h3>Média mensal de gasto</h3><div class="v">${brl(totG / mesesComGasto)}</div><div class="s">maior: ${gasto[iMax] ? esc(mesTxt(meses[iMax])) + ' · ' + brl(gasto[iMax]) : '—'}</div></div>` +
+      (proj !== null ? `<div class="card ${proj > orc[iAt] && orc[iAt] ? 'neg' : 'ok'}"><h3>Projeção ${esc(mesTxt(mesAtual()))}</h3><div class="v">${brl(proj)}</div><div class="s">no ritmo de hoje · budget ${brl(orc[iAt])}</div></div>` : '') +
+      `<div class="card"><h3>Fora do saldo</h3><div class="v">${brl(fora)}</div><div class="s">Reembolso SIM + Fatura B no período</div></div>`;
+    $('#g1').innerHTML = graficoBarras(meses, [{ nome: 'Budget', cor: COR.orc, vals: orc }, { nome: 'Gasto', cor: COR.gasto, vals: gasto, rotulo: true, corPor: (i, v) => v > orc[i] && orc[i] > 0 ? COR.estouro : COR.gasto }],
+      { h: 280, linha: { nome: 'Saldo', cor: COR.saldo, vals: orc.map((o, i) => Math.max(0, o - gasto[i])) }, legExtra: `<span><i style="background:${COR.estouro}"></i>Gasto acima do budget</span>` });
+    const cs = (coord ? [coord] : DADOS.coords);
+    $('#g2').innerHTML = graficoBarras(meses, cs.map((c, j) => ({ nome: c.replace('COORD_', ''), cor: COR_COORD[j % COR_COORD.length], vals: meses.map(m => LP.filter(l => mesDoLanc(l) === m && l.coord === c && aprovado(l) && desconta(l)).reduce((a, l) => a + num(l.valor), 0)) })), { stack: true, h: 300, w: 560 });
+    $('#g3').innerHTML = graficoBarras(meses, [{ nome: 'Material (Tarefa 09)', cor: COR.mat, vals: mat }, { nome: 'Serviço (Tarefa 08)', cor: COR.serv, vals: serv }], { stack: true, h: 300, w: 560 });
+    const porTipo = {}; LP.filter(l => aprovado(l) && desconta(l)).forEach(l => { const t = l.tipo || '(sem tipo)'; porTipo[t] = (porTipo[t] || 0) + num(l.valor); });
+    $('#g4').innerHTML = graficoHoriz(Object.keys(porTipo).map(n => ({ n, v: porTipo[n] })).sort((a, b) => b.v - a.v).slice(0, 10), COR.serv);
+    $('#g5').innerHTML = graficoBarras(meses, [{ nome: 'Reembolso SIM', cor: COR.reemb, vals: reemb }, { nome: 'Fatura B', cor: COR.fatB, vals: fatB }], { stack: true, h: 300, w: 560 });
+    // tabela mês a mês
+    let acO = 0, acG = 0;
+    $('#gTab').innerHTML = `<thead><tr><th>Mês</th><th>Budget</th><th>Gasto</th><th>Saldo</th><th>% usado</th><th>Acumulado budget</th><th>Acumulado gasto</th><th>Pendente aprovação</th><th>Reembolso SIM</th><th>Fatura B</th><th>Lançamentos</th></tr></thead><tbody>` +
+      meses.map((m, i) => { acO += orc[i]; acG += gasto[i]; const us = orc[i] ? gasto[i] / orc[i] * 100 : 0, nl = LP.filter(l => mesDoLanc(l) === m).length;
+        return `<tr class="${i % 2 ? 'alt' : ''}"><td><b>${esc(mesTxt(m))}</b></td><td class="num">${brl(orc[i])}</td><td class="num">${brl(gasto[i])}</td><td class="num${orc[i] - gasto[i] < 0 ? ' neg' : ''}">${brl(orc[i] - gasto[i])}</td>
+          <td>${pctTxt(Math.round(us * 10) / 10)}<div class="barra"><i class="${us > 100 ? 'estour' : us > 85 ? 'alto' : ''}" style="width:${Math.min(us, 100)}%"></i></div></td>
+          <td class="num">${brl(acO)}</td><td class="num">${brl(acG)}</td><td class="num">${pend[i] ? brl(pend[i]) : ''}</td><td class="num">${reemb[i] ? brl(reemb[i]) : ''}</td><td class="num">${fatB[i] ? brl(fatB[i]) : ''}</td><td class="c">${nl}</td></tr>`; }).join('') +
+      `<tr class="tot"><td>Total</td><td class="num">${brl(totO)}</td><td class="num">${brl(totG)}</td><td class="num${totO - totG < 0 ? ' neg' : ''}">${brl(totO - totG)}</td><td>${pctTxt(totO ? Math.round(totG / totO * 1000) / 10 : 0)}</td><td></td><td></td>
+        <td class="num">${brl(pend.reduce((a, v) => a + v, 0))}</td><td class="num">${brl(reemb.reduce((a, v) => a + v, 0))}</td><td class="num">${brl(fatB.reduce((a, v) => a + v, 0))}</td><td class="c">${LP.length}</td></tr></tbody>`;
+    const top = LP.filter(l => aprovado(l) && desconta(l)).sort((a, b) => num(b.valor) - num(a.valor)).slice(0, 10);
+    $('#gTop').innerHTML = `<thead><tr><th>Requisição</th><th>Coordenador</th><th>Data</th><th>Mês</th><th>Despesa</th><th>Tipo</th><th>Valor</th></tr></thead><tbody>` +
+      (top.length ? top.map((l, i) => `<tr class="${i % 2 ? 'alt' : ''}"><td><b>${esc(l.req)}</b></td><td>${esc(l.coord)}</td><td>${br(l.data)}</td><td>${esc(mesCurto(mesDoLanc(l)))}</td><td>${esc(l.despesa)}</td><td>${esc(l.tipo)}</td><td class="num">${brl(l.valor)}</td></tr>`).join('') : '<tr><td colspan="7" class="vazio">Sem lançamentos no período.</td></tr>') + '</tbody>';
+  }
+  $('#gAno').onchange = () => renderGraf();
+  $('#gCoord').onchange = () => renderGraf();
 
   // ---------- baixar (abre no Excel) ----------
   $('#btCsv').onclick = () => {
