@@ -155,6 +155,7 @@
         <select id="gCoord"></select>
         <span class="nota">Gasto = lançamentos <b>APROVADOS</b> de Fatura A com Reembolso NÃO (os que descontam do saldo), pelo Mês Aprovação.</span>
       </div>
+      <div class="aviso" id="gSemDados" style="display:none">Ainda não há lançamentos na base. Vá em <b>🧾 Lançamentos → ⬆ Subir planilha (.xlsx)</b> (ou 📋 Colar do Excel) e clique em <b>💾 Importar</b>.</div>
       <div class="cards" id="gCards"></div>
       <div class="caixa bloco"><h2>📊 Budget x Gasto por mês <span class="q">— barra vermelha = passou do budget</span></h2><div id="g1"></div></div>
       <div class="gduas">
@@ -675,6 +676,7 @@
   // barras por mês: series = [{nome, cor, vals[], corPor?(i,v)}]; empilha se stack
   function graficoBarras(meses, series, op){
     op = op || {};
+    if (!series.some(s => s.vals.some(v => v > 0)) && !(op.linha && op.linha.vals.some(v => v > 0))) return '<p class="vazio">Sem lançamentos aprovados no período.</p>';
     const W = op.w || 900, H = op.h || 260, ml = 58, mr = 12, mt = 18, mb = 34, n = meses.length || 1;
     const tot = meses.map((_, i) => op.stack ? series.reduce((a, s) => a + (s.vals[i] || 0), 0) : Math.max(...series.map(s => s.vals[i] || 0)));
     const max = Math.max(1, ...tot, ...(op.linha ? op.linha.vals : [])) * 1.12;
@@ -713,6 +715,7 @@
   }
   function renderGraf(){
     const L = DADOS.lancamentos;
+    $('#gSemDados').style.display = L.length ? 'none' : '';
     const todos = Array.from(new Set(L.map(mesDoLanc).filter(Boolean).concat(Object.keys(DADOS.meses)))).sort();
     const anos = Array.from(new Set(todos.map(m => m.slice(0, 4)))).sort().reverse();
     const selA = $('#gAno').value || '12';
