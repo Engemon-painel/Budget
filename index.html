@@ -118,7 +118,13 @@
       <div class="caixa bloco">
         <h2>🤝 Budget Total — Serviços Contrato Mensal <span class="q">— edite os valores mensais de cada empresa</span>
           <span class="dir"><button class="bt2" id="btAddContrato">＋ Empresa</button></span></h2>
-        <div style="overflow:auto;max-width:640px"><table class="quadro" id="quadro2"></table></div>
+        <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+          <div style="overflow:auto;flex:1 1 520px;max-width:640px"><table class="quadro" id="quadro2"></table></div>
+          <div style="overflow:auto;flex:1 1 520px;max-width:640px">
+            <table class="quadro" id="quadro3"></table>
+            <p class="nota" style="margin:6px 0 0">Edite o orçamento de <b>Fatura B</b>, <b>Verba Adicional</b> e <b>Glosa Mensal</b>. Empreiteiros = soma dos contratos ao lado; Fatura A = quadro de cima.</p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -429,6 +435,29 @@
       const k = budgetEditavel(m).contratos[+b.dataset.del];
       if (!confirm('Tirar "' + k.nome + '" do budget de ' + mesTxt(m) + '?')) return;
       budgetEditavel(m).contratos.splice(+b.dataset.del, 1); renderBudget(); salvarDepois('Contrato removido · ' + mesTxt(m));
+    });
+
+    // NOVO (30/12/2026): Resumo do controle de Caixa (ao lado dos contratos)
+    const CX = B.caixa || {};
+    const apB = DADOS.lancamentos.filter(l => mesDoLanc(l) === m && aprovado(l) && faturaDe(l) === 'B').reduce((a, l) => a + num(l.valor), 0);
+    const linhaCx = (rot, orc, ap, chave, i) => {
+      const sal = ap === null ? null : orc - ap;
+      return `<tr class="${i % 2 ? 'alt' : ''}"><td>${rot}</td>
+        <td class="num${chave ? ' ed' : ''}">${chave ? `<input class="cx" data-k="${chave}" value="${n2(orc)}">` : brl(orc)}</td>
+        <td class="num">${ap === null ? '' : ap ? brl(ap) : 'R$ -'}</td><td class="num${sal !== null && sal < 0 ? ' neg' : ''}">${sal === null ? '' : sal ? brl(sal) : 'R$ -'}</td></tr>`;
+    };
+    const cxB = num(CX.faturaB), cxV = num(CX.verba), cxG = num(CX.glosa);
+    const orcT = cxB + somaK + totM + cxV + cxG, apT = apB + somaK + totG, salT = (cxB - apB) + 0 + (totM - totG);
+    $('#quadro3').innerHTML = `<thead><tr><th colspan="4" style="background:#1b365d;color:#fff">Resumo do controle de Caixa</th></tr>
+      <tr><th style="min-width:190px">Contas</th><th>Orçamento</th><th>Total Aprovado</th><th>Saldo</th></tr></thead><tbody>` +
+      linhaCx('Fatura B', cxB, apB, 'faturaB', 0) +
+      linhaCx('Empreiteiros', somaK, somaK, '', 1) +
+      linhaCx('Fatura A', totM, totG, '', 0) +
+      linhaCx('Verba Adicional *', cxV, null, 'verba', 1) +
+      linhaCx('Glosa Mensal (Fundo Fixo)', cxG, null, 'glosa', 0) +
+      `<tr class="tot"><td>Total</td><td class="num">${brl(orcT)}</td><td class="num">${brl(apT)}</td><td class="num${salT < 0 ? ' neg' : ''}">${brl(salT)}</td></tr></tbody>`;
+    $$('#quadro3 input.cx').forEach(i => i.onchange = () => {
+      const b = budgetEditavel(m); b.caixa = b.caixa || {}; b.caixa[i.dataset.k] = num(i.value); renderBudget(); salvarDepois('Resumo de caixa · ' + mesTxt(m));
     });
 
     // cards
