@@ -74,6 +74,9 @@
   .gsvg text{font:11px "Segoe UI",Calibri,Arial,sans-serif;fill:#374151}
   .gleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:4px}
   .gleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .sub{background:none;color:var(--az);padding:5px 12px}.sub.on{background:#fff;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .lanc tr.mesg td{background:#1b365d;color:#fff;font-weight:700;padding:7px 8px}
+  .lanc tr.mesg td.num{color:#fff}
   .vazio{padding:30px;text-align:center;color:var(--sub)}
   @media (max-width:700px){.grade{grid-template-columns:1fr 1fr}.grade .l3{grid-column:span 2}}
   @media print{.topo,.linha,.dir,.acoesCol{display:none!important}body{background:#fff}main{padding:0}}
@@ -136,6 +139,11 @@
 
     <!-- ===================== LANÇAMENTOS ===================== -->
     <div id="vLanc" style="display:none">
+      <div class="linha" style="margin-bottom:8px">
+        <span style="display:flex;gap:4px;background:#e7ebf1;padding:3px;border-radius:10px">
+          <button class="sub on" data-lv="atual" id="lvAtual">📅 Mês atual</button><button class="sub" data-lv="ant" id="lvAnt">🗂 Meses anteriores</button></span>
+        <span class="nota" id="lvNota"></span>
+      </div>
       <div class="linha">
         <input id="fBusca" type="search" placeholder="🔎 Buscar (requisição, tipo...)" style="min-width:230px">
         <select id="fMes"></select><select id="fCoord"></select><select id="fDesp"></select><select id="fTipo"></select><select id="fAprov"></select><select id="fFat"></select>
@@ -514,8 +522,16 @@
     const atual = $(sel).value;
     $(sel).innerHTML = `<option value="">${rot}</option>` + vals.map(v => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(fmt ? fmt(v) : v)}</option>`).join('');
   }
+  // NOVO (30/12/2026): Lançamentos = só o mês atual; meses anteriores ficam separados (agrupados por mês)
+  let LV = 'atual';
+  $$('.sub[data-lv]').forEach(b => b.onclick = () => { LV = b.dataset.lv; $$('.sub[data-lv]').forEach(x => x.classList.toggle('on', x === b)); $('#fMes').value = ''; renderLanc(); });
   function renderLanc(){
-    const L = DADOS.lancamentos;
+    const MA = mesAtual();
+    const L = DADOS.lancamentos.filter(l => LV === 'atual' ? (mesDoLanc(l) || MA) >= MA : (mesDoLanc(l) || MA) < MA);
+    $('#fMes').style.display = LV === 'atual' ? 'none' : '';
+    const nAnt = DADOS.lancamentos.filter(l => (mesDoLanc(l) || MA) < MA).length;
+    $('#lvAnt').textContent = '🗂 Meses anteriores' + (nAnt ? ' (' + nAnt + ')' : '');
+    $('#lvNota').innerHTML = LV === 'atual' ? `Lançamentos de <b>${esc(mesTxt(MA))}</b> (Mês Aprovação). Os meses anteriores ficam em 🗂 Meses anteriores.` : 'Agrupados por Mês Aprovação, com o total de cada mês.';
     opcoes('#fMes', 'Mês aprovação: todos', Array.from(new Set(L.map(mesDoLanc).filter(Boolean))).sort().reverse(), mesTxt);
     opcoes('#fCoord', 'Coordenador: todos', Array.from(new Set(DADOS.coords.concat(L.map(l => l.coord)).filter(Boolean))).sort());
     opcoes('#fDesp', 'Despesa: todas', Array.from(new Set(L.map(l => l.despesa).filter(Boolean))).sort());
@@ -532,8 +548,11 @@
     const th = (k, t, cl) => `<th data-k="${k}" class="${cl || ''}">${t}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
     const soma = rs.reduce((a, l) => a + num(l.valor), 0), somaAp = rs.filter(aprovado).reduce((a, l) => a + num(l.valor), 0);
     $('#tabLanc').innerHTML = `<thead><tr>${th('req', 'Requisição')}${th('coord', 'Coordenador')}${th('data', 'Data')}${th('valor', 'Valor', 'num')}${th('reemb', 'Reembolso')}${th('fatura', 'Fatura')}${th('despesa', 'Despesa')}${th('tipo', 'Tipo')}${th('aprovacao', 'Aprovação')}${th('mes', 'Mês Aprovação')}<th class="acoesCol"></th></tr></thead><tbody>` +
-      (rs.length ? rs.map(l => `<tr><td><b>${esc(l.req)}</b></td><td>${esc(l.coord)}</td><td>${br(l.data)}</td><td class="num">${brl(l.valor)}</td><td>${reembolso(l) ? '<b class="fat-B" title="Reembolso: não desconta do saldo">SIM</b>' : esc(l.reemb || 'NÃO')}</td><td><b class="fat-${faturaDe(l)}">${faturaDe(l)}</b></td><td>${esc(l.despesa)}</td><td>${esc(l.tipo)}</td>
-        <td><span class="st st-${esc(semAc(l.aprovacao))}">${esc(l.aprovacao)}</span></td><td>${esc(mesCurto(mesDoLanc(l)))}</td><td class="acoesCol"><button class="btx" data-ed="${esc(l.id)}" title="Editar">✏️</button></td></tr>`).join('')
+      (rs.length ? (LV === 'ant' && !fm ? (() => { const g = {}; rs.forEach(l => { const k = mesDoLanc(l) || '?'; (g[k] = g[k] || []).push(l); }); return Object.keys(g).sort().reverse(); })() : [null]).map(mg => {
+        const lista = mg === null ? rs : rs.filter(l => (mesDoLanc(l) || '?') === mg);
+        const cabM = mg === null ? '' : `<tr class="mesg"><td colspan="3">📅 ${esc(mesTxt(mg) || 'Sem mês')} · ${lista.length} lançamento(s)</td><td class="num">${brl(lista.reduce((a, l) => a + num(l.valor), 0))}</td><td colspan="7">descontam do saldo: ${brl(lista.filter(l => aprovado(l) && desconta(l)).reduce((a, l) => a + num(l.valor), 0))}</td></tr>`;
+        return cabM + lista.map(l => `<tr><td><b>${esc(l.req)}</b></td><td>${esc(l.coord)}</td><td>${br(l.data)}</td><td class="num">${brl(l.valor)}</td><td>${reembolso(l) ? '<b class="fat-B" title="Reembolso: não desconta do saldo">SIM</b>' : esc(l.reemb || 'NÃO')}</td><td><b class="fat-${faturaDe(l)}">${faturaDe(l)}</b></td><td>${esc(l.despesa)}</td><td>${esc(l.tipo)}</td>
+        <td><span class="st st-${esc(semAc(l.aprovacao))}">${esc(l.aprovacao)}</span></td><td>${esc(mesCurto(mesDoLanc(l)))}</td><td class="acoesCol"><button class="btx" data-ed="${esc(l.id)}" title="Editar">✏️</button></td></tr>`).join(''); }).join('')
        : `<tr><td colspan="11" class="vazio">Nenhum lançamento${L.length ? ' com esses filtros' : ' ainda — clique em ＋ Novo lançamento ou 📋 Colar do Excel'}.</td></tr>`) +
       `</tbody><tfoot><tr><td colspan="3">${rs.length} lançamento(s)</td><td class="num">${brl(soma)}</td><td colspan="7">aprovados: <b>${brl(somaAp)}</b> · descontam do saldo (Fatura A + Reembolso NÃO): <b>${brl(rs.filter(l => aprovado(l) && desconta(l)).reduce((a, l) => a + num(l.valor), 0))}</b></td></tr></tfoot>`;
     $$('#tabLanc th[data-k]').forEach(t => t.onclick = () => { ORD = { k: t.dataset.k, d: ORD.k === t.dataset.k ? -ORD.d : 1 }; renderLanc(); });
