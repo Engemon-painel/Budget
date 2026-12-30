@@ -602,12 +602,13 @@
   function lerColado(txt){ return lerLinhas(txt.split(/\r?\n/).filter(x => x.trim()).map(x => x.split('\t'))); }
   function lerLinhas(linhas0){
     // acha a linha do cabeçalho (até a 15ª linha) — a que tem COORDENADOR e VALOR
-    const hi = linhas0.slice(0, 15).findIndex(l => { const c = l.map(semAc); return c.indexOf('COORDENADOR') >= 0 && c.some(h => h.indexOf('VALOR') === 0); });
+    const ehCab = l => { const c = l.map(semAc); return c.some(h => h.indexOf('COORD') === 0 || h === 'REGIONAL' || h === 'COORDENACAO') && c.some(h => h.indexOf('VALOR') === 0); };
+    const hi = linhas0.slice(0, 40).findIndex(ehCab);
     const linhas = hi > 0 ? linhas0.slice(hi) : linhas0;
     if (!linhas.length) return { rs: [], erro: 'Nada colado.' };
     const cab = linhas[0].map(semAc);
     const col = (...nomes) => cab.findIndex(h => nomes.some(n => h === n || h.indexOf(n) === 0));
-    const ix = { req: col('REQUISICAO', 'RMS', 'RM'), coord: col('COORDENADOR'), data: col('DATA'), valor: col('VALOR'), reemb: col('REEMBOLSO'), despesa: col('DESPESA'), tipo: col('TIPO'), aprov: col('APROVACAO'), mes: col('MES APROVACAO', 'MES'), fat: col('FATURA') };
+    const ix = { req: col('REQUISICAO', 'RMS', 'RM', 'N RM', 'NUMERO'), coord: col('COORDENADOR', 'COORDENACAO', 'COORD', 'REGIONAL'), data: col('DATA'), valor: col('VALOR'), reemb: col('REEMBOLSO'), despesa: col('DESPESA'), tipo: col('TIPO'), aprov: col('APROVACAO'), mes: col('MES APROVACAO', 'MES'), fat: col('FATURA') };
     if (ix.valor < 0 || ix.coord < 0) return { rs: [], erro: 'Não achei as colunas Coordenador e Valor no cabeçalho. Copie as linhas junto com o cabeçalho.' };
     const g = (l, k) => ix[k] >= 0 ? String(l[ix[k]] ?? '').trim() : '';
     const rs = linhas.slice(1).map(l => {
@@ -626,11 +627,16 @@
       if (!window.XLSX) throw new Error('Leitor de Excel não carregou (arquivo xlsx.full.min.js no repositório).');
       const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellDates: false });
       let melhor = null;
-      wb.SheetNames.forEach(n => {
+      // ALTERADO (30/12/2026): a aba "Consolidado Geral" tem preferência; se não existir, a aba com mais lançamentos
+      const pref = wb.SheetNames.find(n => semAc(n) === 'CONSOLIDADO GERAL');
+      (pref ? [pref] : wb.SheetNames).forEach(n => {
         const aoa = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }).map(l => l.map(c => typeof c === 'number' ? String(c) : String(c ?? '')));
         const r = lerLinhas(aoa); if (r.rs.length && (!melhor || r.rs.length > melhor.r.rs.length)) melhor = { n, r };
       });
-      if (!melhor) throw new Error('Não achei nenhuma aba com as colunas Coordenador e Valor.');
+      if (!melhor) {
+        const n0 = pref || wb.SheetNames[0], aoa = XLSX.utils.sheet_to_json(wb.Sheets[n0], { header: 1, raw: false, defval: '' }).slice(0, 6);
+        throw new Error('Não consegui ler os lançamentos da aba "' + n0 + '".\n\nPreciso de um cabeçalho com Coordenador e Valor. As primeiras linhas dessa aba são:\n' + aoa.map(l => l.filter(String).slice(0, 10).join(' | ')).join('\n'));
+      }
       PEND_IMPORT = melhor.r;
       $('#colarTxt').value = ''; $('#erroColar').textContent = ''; $('#modalColar').style.display = '';
       const rs = melhor.r.rs, novos = rs.filter(r => !r.req || !DADOS.lancamentos.some(x => x.req === r.req)).length;
