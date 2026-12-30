@@ -121,7 +121,7 @@
       <div class="caixa bloco">
         <h2>📋 Divisão por coordenação dos gastos de Fatura "A" <span class="q">— edite o <b>valor da tarefa</b> e o <b>percentual</b>; o valor gasto vem dos lançamentos <b>APROVADOS</b> do mês</span></h2>
         <div style="overflow:auto"><table class="quadro" id="quadro1"></table></div>
-        <p class="nota" style="margin:8px 0 0">Material → Tarefa 09 (Material Consumível) · Serviço → Tarefa 08 (Manut. de Equipamentos). O mês do gasto é o <b>Mês Aprovação</b> do lançamento. <b>Reembolso SIM</b> ou <b>Fatura B</b> não desconta do saldo.</p>
+        <p class="nota" style="margin:8px 0 0">Material → Tarefa 09 (Material Consumível) · Serviço → Tarefa 08 (Manut. de Equipamentos). O mês do gasto é o <b>Mês Aprovação</b> do lançamento. <b>Reembolso SIM</b> é <b>Fatura B</b>: não desconta do saldo, fica só para controle.</p>
       </div>
 
       <div class="caixa bloco">
@@ -189,7 +189,7 @@
     <div><label>Coordenador</label><select id="m_coord"></select></div>
     <div><label>Data</label><input id="m_data" type="date"></div>
     <div><label>Valor (R$)</label><input id="m_valor" inputmode="decimal"></div>
-    <div><label>Reembolso</label><select id="m_reemb"><option value="NÃO">NÃO — desconta do saldo</option><option value="SIM">SIM — não desconta</option></select></div>
+    <div><label>Reembolso</label><select id="m_reemb"><option value="NÃO">NÃO — desconta do saldo</option><option value="SIM">SIM — vira Fatura B (só controle)</option></select></div>
     <div><label>Fatura</label><select id="m_fat"><option value="A">A — desconta do saldo</option><option value="B">B — não usa o saldo</option></select></div>
     <div><label>Despesa</label><select id="m_desp"><option>MATERIAL</option><option>SERVIÇO</option></select></div>
     <div><label>Tipo</label><input id="m_tipo" list="dl_tipo"></div>
@@ -391,10 +391,11 @@
   const mesDoLanc = l => l.mes || (l.data ? l.data.slice(0, 7) : '');
   const aprovado = l => semAc(l.aprovacao) === 'APROVADO';
   // NOVO (30/12/2026): Fatura B não usa o saldo do budget (só Fatura A desconta)
-  const faturaDe = l => semAc(l.fatura) === 'B' ? 'B' : 'A';
+  // ALTERADO (30/12/2026): Reembolso SIM = Fatura B (fica só para controle, não usa o saldo)
+  const faturaDe = l => semAc(l.fatura) === 'B' || semAc(l.reemb) === 'SIM' ? 'B' : 'A';
   // NOVO (30/12/2026): Reembolso = SIM não desconta do saldo. Só desconta: Fatura A + Reembolso NÃO
   const reembolso = l => semAc(l.reemb) === 'SIM';
-  const desconta = l => faturaDe(l) === 'A' && !reembolso(l);
+  const desconta = l => faturaDe(l) === 'A';
   function gastos(m){
     const g = {}, pend = {};
     DADOS.lancamentos.forEach(l => {
@@ -506,7 +507,7 @@
       `<div class="card"><h3>Budget Fatura "A"</h3><div class="v">${brl(totM)}</div><div class="s">${esc(mesTxt(m))}</div></div>` +
       `<div class="card g"><h3>Gasto (aprovado)</h3><div class="v">${brl(totG)}</div><div class="s"><b>${pctTxt(totM ? Math.round(totG / totM * 1000) / 10 : 0)}</b> do budget · ${nL} lançamento(s)</div></div>` +
       `<div class="card ${totM - totG < 0 ? 'neg' : 'ok'}"><h3>Saldo restante</h3><div class="v">${brl(totM - totG)}</div><div class="s">${pdTot ? brl(pdTot) + ' aguardando aprovação' : 'nada pendente de aprovação'}</div></div>` +
-      `<div class="card"><h3>Fora do saldo</h3><div class="v">${brl(totB)}</div><div class="s">${LB.length} aprovado(s) com Reembolso SIM ou Fatura B · não descontam</div></div>` +
+      `<div class="card"><h3>Fatura B (só controle)</h3><div class="v">${brl(totB)}</div><div class="s">${LB.length} aprovado(s) de Fatura B (inclui Reembolso SIM) · só controle</div></div>` +
       `<div class="card"><h3>Serviços contrato mensal</h3><div class="v">${brl(somaK)}</div><div class="s">${K.length} empresa(s)</div></div>`;
   }
   $('#btAddContrato').onclick = () => {
@@ -554,7 +555,7 @@
         return cabM + lista.map(l => `<tr><td><b>${esc(l.req)}</b></td><td>${esc(l.coord)}</td><td>${br(l.data)}</td><td class="num">${brl(l.valor)}</td><td>${reembolso(l) ? '<b class="fat-B" title="Reembolso: não desconta do saldo">SIM</b>' : esc(l.reemb || 'NÃO')}</td><td><b class="fat-${faturaDe(l)}">${faturaDe(l)}</b></td><td>${esc(l.despesa)}</td><td>${esc(l.tipo)}</td>
         <td><span class="st st-${esc(semAc(l.aprovacao))}">${esc(l.aprovacao)}</span></td><td>${esc(mesCurto(mesDoLanc(l)))}</td><td class="acoesCol"><button class="btx" data-ed="${esc(l.id)}" title="Editar">✏️</button></td></tr>`).join(''); }).join('')
        : `<tr><td colspan="11" class="vazio">Nenhum lançamento${L.length ? ' com esses filtros' : ' ainda — clique em ＋ Novo lançamento ou 📋 Colar do Excel'}.</td></tr>`) +
-      `</tbody><tfoot><tr><td colspan="3">${rs.length} lançamento(s)</td><td class="num">${brl(soma)}</td><td colspan="7">aprovados: <b>${brl(somaAp)}</b> · descontam do saldo (Fatura A + Reembolso NÃO): <b>${brl(rs.filter(l => aprovado(l) && desconta(l)).reduce((a, l) => a + num(l.valor), 0))}</b></td></tr></tfoot>`;
+      `</tbody><tfoot><tr><td colspan="3">${rs.length} lançamento(s)</td><td class="num">${brl(soma)}</td><td colspan="7">aprovados: <b>${brl(somaAp)}</b> · descontam do saldo (Fatura A): <b>${brl(rs.filter(l => aprovado(l) && desconta(l)).reduce((a, l) => a + num(l.valor), 0))}</b></td></tr></tfoot>`;
     $$('#tabLanc th[data-k]').forEach(t => t.onclick = () => { ORD = { k: t.dataset.k, d: ORD.k === t.dataset.k ? -ORD.d : 1 }; renderLanc(); });
     $$('#tabLanc button[data-ed]').forEach(bt => bt.onclick = () => abrir(L.find(l => l.id === bt.dataset.ed)));
   }
@@ -572,6 +573,7 @@
     $('#m_desp').value = l && semAc(l.despesa).indexOf('SERV') === 0 ? 'SERVIÇO' : 'MATERIAL';
     $('#m_tipo').value = l ? l.tipo || '' : '';
     $('#m_fat').value = l ? faturaDe(l) : 'A';
+    $('#m_fat').disabled = $('#m_reemb').value === 'SIM';
     $('#m_aprov').value = l ? (['APROVADO', 'PENDENTE', 'REPROVADO'].indexOf(semAc(l.aprovacao)) >= 0 ? semAc(l.aprovacao) : 'PENDENTE') : 'APROVADO';
     $('#m_mes').value = l ? mesDoLanc(l) : mesAtual();
     $('#m_obs').value = l ? l.obs || '' : '';
@@ -579,12 +581,13 @@
     $('#erroModal').textContent = '';
     $('#modal').style.display = '';
   }
+  $('#m_reemb').onchange = () => { const sim = $('#m_reemb').value === 'SIM'; if (sim) $('#m_fat').value = 'B'; $('#m_fat').disabled = sim; };
   $('#btNovo').onclick = () => { if (!tok()) return alert('Modo só leitura: clique em 🔑 Token.'); abrir(null); };
   $('#mCancelar').onclick = () => { $('#modal').style.display = 'none'; };
   $('#mSalvar').onclick = async () => {
     const er = $('#erroModal'); er.textContent = '';
     const l = { id: EDIT ? EDIT.id : novoId(), req: $('#m_req').value.trim().toUpperCase(), coord: $('#m_coord').value, data: $('#m_data').value, valor: num($('#m_valor').value),
-      reemb: $('#m_reemb').value, fatura: $('#m_fat').value, despesa: $('#m_desp').value, tipo: $('#m_tipo').value.trim().toUpperCase(), aprovacao: $('#m_aprov').value, mes: $('#m_mes').value, obs: $('#m_obs').value.trim() };
+      reemb: $('#m_reemb').value, fatura: $('#m_reemb').value === 'SIM' ? 'B' : $('#m_fat').value, despesa: $('#m_desp').value, tipo: $('#m_tipo').value.trim().toUpperCase(), aprovacao: $('#m_aprov').value, mes: $('#m_mes').value, obs: $('#m_obs').value.trim() };
     if (!l.valor) { er.textContent = 'Informe o valor.'; return; }
     if (!l.mes && !l.data) { er.textContent = 'Informe a data ou o mês de aprovação.'; return; }
     if (l.req && DADOS.lancamentos.some(x => x.req === l.req && x.id !== l.id)) { er.textContent = 'Já existe um lançamento com a requisição ' + l.req + '.'; return; }
@@ -633,7 +636,7 @@
     const g = (l, k) => ix[k] >= 0 ? String(l[ix[k]] ?? '').trim() : '';
     const rs = linhas.slice(1).map(l => {
       const data = lerData(g(l, 'data')), aprov = semAc(g(l, 'aprov')) || 'APROVADO';
-      return { req: g(l, 'req').toUpperCase(), coord: g(l, 'coord').toUpperCase(), data, valor: num(g(l, 'valor')), reemb: semAc(g(l, 'reemb')) === 'SIM' ? 'SIM' : 'NÃO', fatura: /B$/.test(semAc(g(l, 'fat'))) ? 'B' : 'A',
+      return { req: g(l, 'req').toUpperCase(), coord: g(l, 'coord').toUpperCase(), data, valor: num(g(l, 'valor')), reemb: semAc(g(l, 'reemb')) === 'SIM' ? 'SIM' : 'NÃO', fatura: /B$/.test(semAc(g(l, 'fat'))) || semAc(g(l, 'reemb')) === 'SIM' ? 'B' : 'A',
         despesa: semAc(g(l, 'despesa')).indexOf('SERV') === 0 ? 'SERVIÇO' : 'MATERIAL', tipo: g(l, 'tipo').toUpperCase(), aprovacao: aprov, mes: lerMes(g(l, 'mes')) || (data ? data.slice(0, 7) : ''), obs: '' };
     }).filter(r => r.valor && r.coord);
     return { rs, erro: rs.length ? '' : 'Nenhuma linha com coordenador e valor.' };
@@ -780,7 +783,7 @@
       `<div class="card ${totO - totG < 0 ? 'neg' : 'ok'}"><h3>Saldo acumulado</h3><div class="v">${brl(totO - totG)}</div><div class="s">${estouros ? `<b style="color:var(--vm)">${estouros} mês(es) acima do budget</b>` : 'nenhum mês acima do budget'}</div></div>` +
       `<div class="card"><h3>Média mensal de gasto</h3><div class="v">${brl(totG / mesesComGasto)}</div><div class="s">maior: ${gasto[iMax] ? esc(mesTxt(meses[iMax])) + ' · ' + brl(gasto[iMax]) : '—'}</div></div>` +
       (proj !== null ? `<div class="card ${proj > orc[iAt] && orc[iAt] ? 'neg' : 'ok'}"><h3>Projeção ${esc(mesTxt(mesAtual()))}</h3><div class="v">${brl(proj)}</div><div class="s">no ritmo de hoje · budget ${brl(orc[iAt])}</div></div>` : '') +
-      `<div class="card"><h3>Fora do saldo</h3><div class="v">${brl(fora)}</div><div class="s">Reembolso SIM + Fatura B no período</div></div>`;
+      `<div class="card"><h3>Fatura B (só controle)</h3><div class="v">${brl(fora)}</div><div class="s">Reembolso SIM + Fatura B no período</div></div>`;
     // Resumo de caixa (só sem filtro de coordenação: contratos não são por coordenação)
     RESUMO_CX = null;
     if (coord) $('#g0').innerHTML = '<p class="vazio">O resumo de caixa é da operação toda — escolha "Todas as coordenações".</p>';
