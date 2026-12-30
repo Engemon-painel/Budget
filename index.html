@@ -67,6 +67,7 @@
   .aviso{background:#fff7e0;border:1px solid #f1d58a;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
   .nota{font-size:12px;color:var(--sub)}
   .salvo{font-size:12px;color:#c7f0d4}
+  .fat-A{color:var(--az)}.fat-B{color:#7c3aed}
   .vazio{padding:30px;text-align:center;color:var(--sub)}
   @media (max-width:700px){.grade{grid-template-columns:1fr 1fr}.grade .l3{grid-column:span 2}}
   @media print{.topo,.linha,.dir,.acoesCol{display:none!important}body{background:#fff}main{padding:0}}
@@ -111,7 +112,7 @@
       <div class="caixa bloco">
         <h2>📋 Divisão por coordenação dos gastos de Fatura "A" <span class="q">— edite o <b>valor da tarefa</b> e o <b>percentual</b>; o valor gasto vem dos lançamentos <b>APROVADOS</b> do mês</span></h2>
         <div style="overflow:auto"><table class="quadro" id="quadro1"></table></div>
-        <p class="nota" style="margin:8px 0 0">Material → Tarefa 09 (Material Consumível) · Serviço → Tarefa 08 (Manut. de Equipamentos). O mês do gasto é o <b>Mês Aprovação</b> do lançamento.</p>
+        <p class="nota" style="margin:8px 0 0">Material → Tarefa 09 (Material Consumível) · Serviço → Tarefa 08 (Manut. de Equipamentos). O mês do gasto é o <b>Mês Aprovação</b> do lançamento. <b>Reembolso SIM</b> ou <b>Fatura B</b> não desconta do saldo.</p>
       </div>
 
       <div class="caixa bloco">
@@ -125,7 +126,7 @@
     <div id="vLanc" style="display:none">
       <div class="linha">
         <input id="fBusca" type="search" placeholder="🔎 Buscar (requisição, tipo...)" style="min-width:230px">
-        <select id="fMes"></select><select id="fCoord"></select><select id="fDesp"></select><select id="fTipo"></select><select id="fAprov"></select>
+        <select id="fMes"></select><select id="fCoord"></select><select id="fDesp"></select><select id="fTipo"></select><select id="fAprov"></select><select id="fFat"></select>
         <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
           <button class="bt3" id="btNovo">＋ Novo lançamento</button>
           <button class="bt2" id="btColar">📋 Colar do Excel</button>
@@ -145,7 +146,8 @@
     <div><label>Coordenador</label><select id="m_coord"></select></div>
     <div><label>Data</label><input id="m_data" type="date"></div>
     <div><label>Valor (R$)</label><input id="m_valor" inputmode="decimal"></div>
-    <div><label>Reembolso</label><select id="m_reemb"><option>NÃO</option><option>SIM</option></select></div>
+    <div><label>Reembolso</label><select id="m_reemb"><option value="NÃO">NÃO — desconta do saldo</option><option value="SIM">SIM — não desconta</option></select></div>
+    <div><label>Fatura</label><select id="m_fat"><option value="A">A — desconta do saldo</option><option value="B">B — não usa o saldo</option></select></div>
     <div><label>Despesa</label><select id="m_desp"><option>MATERIAL</option><option>SERVIÇO</option></select></div>
     <div><label>Tipo</label><input id="m_tipo" list="dl_tipo"></div>
     <div><label>Aprovação</label><select id="m_aprov"><option>APROVADO</option><option>PENDENTE</option><option>REPROVADO</option></select></div>
@@ -159,7 +161,7 @@
 <!-- modal colar -->
 <div id="modalColar" class="modal" style="display:none"><div class="caixa">
   <h2 style="margin:0 0 6px;color:var(--az)">📋 Colar lançamentos do Excel</h2>
-  <p class="nota" style="margin:0 0 10px">No Excel, selecione as linhas <b>com o cabeçalho</b> (Requisição, Coordenador, Data, Valor, Reembolso, Despesa, Tipo, Aprovação, Mês Aprovação), copie (Ctrl+C) e cole aqui (Ctrl+V). Requisição que já existe é atualizada; nova é incluída.</p>
+  <p class="nota" style="margin:0 0 10px">No Excel, selecione as linhas <b>com o cabeçalho</b> (Requisição, Coordenador, Data, Valor, Reembolso, Fatura, Despesa, Tipo, Aprovação, Mês Aprovação — sem a coluna Fatura, entra como A), copie (Ctrl+C) e cole aqui (Ctrl+V). Requisição que já existe é atualizada; nova é incluída.</p>
   <textarea id="colarTxt" rows="10" style="font-family:Consolas,monospace;font-size:12px"></textarea>
   <div class="nota" id="colarPrev" style="margin-top:6px"></div>
   <div class="erro" id="erroColar"></div>
@@ -344,10 +346,15 @@
   const tarefaDe = l => semAc(l.despesa).indexOf('SERV') === 0 ? '08' : '09';
   const mesDoLanc = l => l.mes || (l.data ? l.data.slice(0, 7) : '');
   const aprovado = l => semAc(l.aprovacao) === 'APROVADO';
+  // NOVO (30/12/2026): Fatura B não usa o saldo do budget (só Fatura A desconta)
+  const faturaDe = l => semAc(l.fatura) === 'B' ? 'B' : 'A';
+  // NOVO (30/12/2026): Reembolso = SIM não desconta do saldo. Só desconta: Fatura A + Reembolso NÃO
+  const reembolso = l => semAc(l.reemb) === 'SIM';
+  const desconta = l => faturaDe(l) === 'A' && !reembolso(l);
   function gastos(m){
     const g = {}, pend = {};
     DADOS.lancamentos.forEach(l => {
-      if (mesDoLanc(l) !== m) return;
+      if (mesDoLanc(l) !== m || !desconta(l)) return;
       const k = tarefaDe(l) + '|' + l.coord;
       if (aprovado(l)) g[k] = (g[k] || 0) + num(l.valor);
       else if (semAc(l.aprovacao) === 'PENDENTE') pend[k] = (pend[k] || 0) + num(l.valor);
@@ -426,11 +433,13 @@
 
     // cards
     const pdTot = Object.values(pend).reduce((a, v) => a + v, 0);
-    const nL = DADOS.lancamentos.filter(l => mesDoLanc(l) === m && aprovado(l)).length;
+    const nL = DADOS.lancamentos.filter(l => mesDoLanc(l) === m && aprovado(l) && desconta(l)).length;
+    const LB = DADOS.lancamentos.filter(l => mesDoLanc(l) === m && aprovado(l) && !desconta(l)), totB = LB.reduce((a, l) => a + num(l.valor), 0);
     $('#cards').innerHTML =
       `<div class="card"><h3>Budget Fatura "A"</h3><div class="v">${brl(totM)}</div><div class="s">${esc(mesTxt(m))}</div></div>` +
       `<div class="card g"><h3>Gasto (aprovado)</h3><div class="v">${brl(totG)}</div><div class="s"><b>${pctTxt(totM ? Math.round(totG / totM * 1000) / 10 : 0)}</b> do budget · ${nL} lançamento(s)</div></div>` +
       `<div class="card ${totM - totG < 0 ? 'neg' : 'ok'}"><h3>Saldo restante</h3><div class="v">${brl(totM - totG)}</div><div class="s">${pdTot ? brl(pdTot) + ' aguardando aprovação' : 'nada pendente de aprovação'}</div></div>` +
+      `<div class="card"><h3>Fora do saldo</h3><div class="v">${brl(totB)}</div><div class="s">${LB.length} aprovado(s) com Reembolso SIM ou Fatura B · não descontam</div></div>` +
       `<div class="card"><h3>Serviços contrato mensal</h3><div class="v">${brl(somaK)}</div><div class="s">${K.length} empresa(s)</div></div>`;
   }
   $('#btAddContrato').onclick = () => {
@@ -452,25 +461,26 @@
     opcoes('#fCoord', 'Coordenador: todos', Array.from(new Set(DADOS.coords.concat(L.map(l => l.coord)).filter(Boolean))).sort());
     opcoes('#fDesp', 'Despesa: todas', Array.from(new Set(L.map(l => l.despesa).filter(Boolean))).sort());
     opcoes('#fTipo', 'Tipo: todos', Array.from(new Set(L.map(l => l.tipo).filter(Boolean))).sort());
+    opcoes('#fFat', 'Fatura: A e B', ['A', 'B'], v => 'Fatura ' + v);
     opcoes('#fAprov', 'Aprovação: todas', Array.from(new Set(['APROVADO', 'PENDENTE', 'REPROVADO'].concat(L.map(l => l.aprovacao)).filter(Boolean))));
     $('#dl_tipo').innerHTML = Array.from(new Set(['CORRETIVA_AFAZ', 'CORRETIVA_ENERG', 'PREVENTIVA', 'ZELADORIA', 'USO GERAL'].concat(L.map(l => l.tipo)).filter(Boolean))).sort().map(t => `<option value="${esc(t)}">`).join('');
-    const b = semAc($('#fBusca').value), fm = $('#fMes').value, fc = $('#fCoord').value, fd = $('#fDesp').value, ft = $('#fTipo').value, fa = $('#fAprov').value;
-    const rs = L.filter(l => (!fm || mesDoLanc(l) === fm) && (!fc || l.coord === fc) && (!fd || l.despesa === fd) && (!ft || l.tipo === ft) && (!fa || l.aprovacao === fa) &&
+    const b = semAc($('#fBusca').value), fm = $('#fMes').value, fc = $('#fCoord').value, fd = $('#fDesp').value, ft = $('#fTipo').value, fa = $('#fAprov').value, ff = $('#fFat').value;
+    const rs = L.filter(l => (!fm || mesDoLanc(l) === fm) && (!fc || l.coord === fc) && (!fd || l.despesa === fd) && (!ft || l.tipo === ft) && (!fa || l.aprovacao === fa) && (!ff || faturaDe(l) === ff) &&
       (!b || semAc([l.req, l.coord, l.tipo, l.despesa, l.obs].join(' ')).indexOf(b) >= 0));
-    const val = { req: l => l.req, coord: l => l.coord, data: l => l.data, valor: l => num(l.valor), reemb: l => l.reemb, despesa: l => l.despesa, tipo: l => l.tipo, aprovacao: l => l.aprovacao, mes: mesDoLanc };
+    const val = { req: l => l.req, coord: l => l.coord, data: l => l.data, valor: l => num(l.valor), reemb: l => l.reemb, despesa: l => l.despesa, tipo: l => l.tipo, aprovacao: l => l.aprovacao, mes: mesDoLanc, fatura: faturaDe };
     const f = val[ORD.k];
     rs.sort((a, c) => { const x = f(a), y = f(c); return (typeof x === 'number' ? x - y : String(x || '').localeCompare(String(y || ''))) * ORD.d; });
     const th = (k, t, cl) => `<th data-k="${k}" class="${cl || ''}">${t}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
     const soma = rs.reduce((a, l) => a + num(l.valor), 0), somaAp = rs.filter(aprovado).reduce((a, l) => a + num(l.valor), 0);
-    $('#tabLanc').innerHTML = `<thead><tr>${th('req', 'Requisição')}${th('coord', 'Coordenador')}${th('data', 'Data')}${th('valor', 'Valor', 'num')}${th('reemb', 'Reembolso')}${th('despesa', 'Despesa')}${th('tipo', 'Tipo')}${th('aprovacao', 'Aprovação')}${th('mes', 'Mês Aprovação')}<th class="acoesCol"></th></tr></thead><tbody>` +
-      (rs.length ? rs.map(l => `<tr><td><b>${esc(l.req)}</b></td><td>${esc(l.coord)}</td><td>${br(l.data)}</td><td class="num">${brl(l.valor)}</td><td>${esc(l.reemb)}</td><td>${esc(l.despesa)}</td><td>${esc(l.tipo)}</td>
+    $('#tabLanc').innerHTML = `<thead><tr>${th('req', 'Requisição')}${th('coord', 'Coordenador')}${th('data', 'Data')}${th('valor', 'Valor', 'num')}${th('reemb', 'Reembolso')}${th('fatura', 'Fatura')}${th('despesa', 'Despesa')}${th('tipo', 'Tipo')}${th('aprovacao', 'Aprovação')}${th('mes', 'Mês Aprovação')}<th class="acoesCol"></th></tr></thead><tbody>` +
+      (rs.length ? rs.map(l => `<tr><td><b>${esc(l.req)}</b></td><td>${esc(l.coord)}</td><td>${br(l.data)}</td><td class="num">${brl(l.valor)}</td><td>${reembolso(l) ? '<b class="fat-B" title="Reembolso: não desconta do saldo">SIM</b>' : esc(l.reemb || 'NÃO')}</td><td><b class="fat-${faturaDe(l)}">${faturaDe(l)}</b></td><td>${esc(l.despesa)}</td><td>${esc(l.tipo)}</td>
         <td><span class="st st-${esc(semAc(l.aprovacao))}">${esc(l.aprovacao)}</span></td><td>${esc(mesCurto(mesDoLanc(l)))}</td><td class="acoesCol"><button class="btx" data-ed="${esc(l.id)}" title="Editar">✏️</button></td></tr>`).join('')
-       : `<tr><td colspan="10" class="vazio">Nenhum lançamento${L.length ? ' com esses filtros' : ' ainda — clique em ＋ Novo lançamento ou 📋 Colar do Excel'}.</td></tr>`) +
-      `</tbody><tfoot><tr><td colspan="3">${rs.length} lançamento(s)</td><td class="num">${brl(soma)}</td><td colspan="6">aprovados: <b>${brl(somaAp)}</b></td></tr></tfoot>`;
+       : `<tr><td colspan="11" class="vazio">Nenhum lançamento${L.length ? ' com esses filtros' : ' ainda — clique em ＋ Novo lançamento ou 📋 Colar do Excel'}.</td></tr>`) +
+      `</tbody><tfoot><tr><td colspan="3">${rs.length} lançamento(s)</td><td class="num">${brl(soma)}</td><td colspan="7">aprovados: <b>${brl(somaAp)}</b> · descontam do saldo (Fatura A + Reembolso NÃO): <b>${brl(rs.filter(l => aprovado(l) && desconta(l)).reduce((a, l) => a + num(l.valor), 0))}</b></td></tr></tfoot>`;
     $$('#tabLanc th[data-k]').forEach(t => t.onclick = () => { ORD = { k: t.dataset.k, d: ORD.k === t.dataset.k ? -ORD.d : 1 }; renderLanc(); });
     $$('#tabLanc button[data-ed]').forEach(bt => bt.onclick = () => abrir(L.find(l => l.id === bt.dataset.ed)));
   }
-  ['#fBusca', '#fMes', '#fCoord', '#fDesp', '#fTipo', '#fAprov'].forEach(s => { $(s).oninput = renderLanc; });
+  ['#fBusca', '#fMes', '#fCoord', '#fDesp', '#fTipo', '#fAprov', '#fFat'].forEach(s => { $(s).oninput = renderLanc; });
 
   function abrir(l){
     EDIT = l || null;
@@ -483,6 +493,7 @@
     $('#m_reemb').value = l ? l.reemb || 'NÃO' : 'NÃO';
     $('#m_desp').value = l && semAc(l.despesa).indexOf('SERV') === 0 ? 'SERVIÇO' : 'MATERIAL';
     $('#m_tipo').value = l ? l.tipo || '' : '';
+    $('#m_fat').value = l ? faturaDe(l) : 'A';
     $('#m_aprov').value = l ? (['APROVADO', 'PENDENTE', 'REPROVADO'].indexOf(semAc(l.aprovacao)) >= 0 ? semAc(l.aprovacao) : 'PENDENTE') : 'APROVADO';
     $('#m_mes').value = l ? mesDoLanc(l) : mesAtual();
     $('#m_obs').value = l ? l.obs || '' : '';
@@ -495,7 +506,7 @@
   $('#mSalvar').onclick = async () => {
     const er = $('#erroModal'); er.textContent = '';
     const l = { id: EDIT ? EDIT.id : novoId(), req: $('#m_req').value.trim().toUpperCase(), coord: $('#m_coord').value, data: $('#m_data').value, valor: num($('#m_valor').value),
-      reemb: $('#m_reemb').value, despesa: $('#m_desp').value, tipo: $('#m_tipo').value.trim().toUpperCase(), aprovacao: $('#m_aprov').value, mes: $('#m_mes').value, obs: $('#m_obs').value.trim() };
+      reemb: $('#m_reemb').value, fatura: $('#m_fat').value, despesa: $('#m_desp').value, tipo: $('#m_tipo').value.trim().toUpperCase(), aprovacao: $('#m_aprov').value, mes: $('#m_mes').value, obs: $('#m_obs').value.trim() };
     if (!l.valor) { er.textContent = 'Informe o valor.'; return; }
     if (!l.mes && !l.data) { er.textContent = 'Informe a data ou o mês de aprovação.'; return; }
     if (l.req && DADOS.lancamentos.some(x => x.req === l.req && x.id !== l.id)) { er.textContent = 'Já existe um lançamento com a requisição ' + l.req + '.'; return; }
@@ -535,12 +546,12 @@
     if (!linhas.length) return { rs: [], erro: 'Nada colado.' };
     const cab = linhas[0].map(semAc);
     const col = (...nomes) => cab.findIndex(h => nomes.some(n => h === n || h.indexOf(n) === 0));
-    const ix = { req: col('REQUISICAO', 'RMS', 'RM'), coord: col('COORDENADOR'), data: col('DATA'), valor: col('VALOR'), reemb: col('REEMBOLSO'), despesa: col('DESPESA'), tipo: col('TIPO'), aprov: col('APROVACAO'), mes: col('MES APROVACAO', 'MES') };
+    const ix = { req: col('REQUISICAO', 'RMS', 'RM'), coord: col('COORDENADOR'), data: col('DATA'), valor: col('VALOR'), reemb: col('REEMBOLSO'), despesa: col('DESPESA'), tipo: col('TIPO'), aprov: col('APROVACAO'), mes: col('MES APROVACAO', 'MES'), fat: col('FATURA') };
     if (ix.valor < 0 || ix.coord < 0) return { rs: [], erro: 'Não achei as colunas Coordenador e Valor no cabeçalho. Copie as linhas junto com o cabeçalho.' };
     const g = (l, k) => ix[k] >= 0 ? String(l[ix[k]] ?? '').trim() : '';
     const rs = linhas.slice(1).map(l => {
       const data = lerData(g(l, 'data')), aprov = semAc(g(l, 'aprov')) || 'APROVADO';
-      return { req: g(l, 'req').toUpperCase(), coord: g(l, 'coord').toUpperCase(), data, valor: num(g(l, 'valor')), reemb: semAc(g(l, 'reemb')) === 'SIM' ? 'SIM' : 'NÃO',
+      return { req: g(l, 'req').toUpperCase(), coord: g(l, 'coord').toUpperCase(), data, valor: num(g(l, 'valor')), reemb: semAc(g(l, 'reemb')) === 'SIM' ? 'SIM' : 'NÃO', fatura: /B$/.test(semAc(g(l, 'fat'))) ? 'B' : 'A',
         despesa: semAc(g(l, 'despesa')).indexOf('SERV') === 0 ? 'SERVIÇO' : 'MATERIAL', tipo: g(l, 'tipo').toUpperCase(), aprovacao: aprov, mes: lerMes(g(l, 'mes')) || (data ? data.slice(0, 7) : ''), obs: '' };
     }).filter(r => r.valor && r.coord);
     return { rs, erro: rs.length ? '' : 'Nenhuma linha com coordenador e valor.' };
@@ -571,10 +582,10 @@
 
   // ---------- baixar (abre no Excel) ----------
   $('#btCsv').onclick = () => {
-    const cab = ['Requisição', 'Coordenador', 'Data', 'Valor', 'Reembolso', 'Despesa', 'Tipo', 'Aprovação', 'Mês Aprovação', 'Observação'];
+    const cab = ['Requisição', 'Coordenador', 'Data', 'Valor', 'Reembolso', 'Fatura', 'Despesa', 'Tipo', 'Aprovação', 'Mês Aprovação', 'Observação'];
     const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const linhas = DADOS.lancamentos.slice().sort((a, b) => String(a.data).localeCompare(String(b.data)))
-      .map(l => [l.req, l.coord, br(l.data), n2(l.valor), l.reemb, l.despesa, l.tipo, l.aprovacao, mesCurto(mesDoLanc(l)), l.obs].map(q).join(';'));
+      .map(l => [l.req, l.coord, br(l.data), n2(l.valor), l.reemb, faturaDe(l), l.despesa, l.tipo, l.aprovacao, mesCurto(mesDoLanc(l)), l.obs].map(q).join(';'));
     const blob = new Blob(['\ufeff' + cab.map(q).join(';') + '\r\n' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lancamentos_budget.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
