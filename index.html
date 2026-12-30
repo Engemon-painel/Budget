@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budget 2026 — Fatura "A"</title>
+<style>
+  :root{--az:#1b365d;--az2:#47a9c4;--cin:#f4f6f9;--bor:#dde2ea;--txt:#1f2937;--sub:#6b7280;--vm:#c8102e;--lj:#e07b00;--vd:#16803c;--am:#fff2cc;--ver:#e2efd9}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 "Segoe UI",Calibri,Arial,sans-serif;background:var(--cin);color:var(--txt)}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:0;padding:7px 12px}
+  button:disabled{opacity:.5;cursor:default}
+  .bt{background:var(--az);color:#fff}.bt2{background:#e7ebf1;color:var(--az)}.bt3{background:var(--az2);color:#fff}
+  .btx{background:none;padding:2px 5px;font-size:15px}
+  input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #c9d1dc;border-radius:7px;background:#fff;width:100%}
+  label{font-size:12px;color:var(--sub);display:block;margin-bottom:3px}
+  .caixa{background:#fff;border:1px solid var(--bor);border-radius:14px;padding:18px 20px;box-shadow:0 2px 6px rgba(20,33,61,.06)}
+  #login{max-width:400px;margin:70px auto}
+  #login h1{margin:0 0 4px;font-size:21px;color:var(--az)}
+  .erro{color:var(--vm);font-size:13px;min-height:18px;margin:8px 0}
+  .topo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--az);color:#fff;padding:10px 18px;position:sticky;top:0;z-index:5}
+  .topo b{font-size:16px}.topo .esp{flex:1;font-size:12px;opacity:.8}
+  .aba{background:none;color:#fff;padding:5px 12px}.aba.on{background:#fff;color:var(--az);font-weight:600}
+  main{padding:16px 18px;max-width:1400px;margin:auto}
+  .linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .linha>select,.linha>input{width:auto;min-width:170px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--bor);border-radius:12px;padding:10px 14px;border-left:5px solid var(--az)}
+  .card h3{margin:0 0 4px;font-size:12px;color:var(--sub);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+  .card .v{font-size:21px;font-weight:700;color:var(--az)}
+  .card .s{font-size:12px;color:var(--sub)}
+  .card.g{border-left-color:var(--lj)}.card.g .v{color:var(--lj)}
+  .card.ok{border-left-color:var(--vd)}.card.ok .v{color:var(--vd)}
+  .card.neg{border-left-color:var(--vm)}.card.neg .v{color:var(--vm)}
+  .bloco{margin-bottom:16px}
+  .bloco h2{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px;color:var(--az);flex-wrap:wrap}
+  .bloco h2 .q{font-size:12px;font-weight:400;color:var(--sub)}
+  .bloco h2 .dir{margin-left:auto;display:flex;gap:6px}
+  .quadro{border-collapse:collapse;width:100%;font-size:13px}
+  .quadro th{background:#d9e2f3;color:#1f2937;border:1px solid #9fb3d1;padding:6px 8px;text-align:center}
+  .quadro td{border:1px solid #c9d3e3;padding:5px 8px;white-space:nowrap}
+  .quadro td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .quadro td.c{text-align:center}
+  .quadro tr.alt td{background:var(--am)}
+  .quadro tr.tot td{background:#bfbfbf;font-weight:700}
+  .quadro tr.ger td{background:#1b365d;color:#fff;font-weight:700}
+  .quadro td.ed input{text-align:right;padding:3px 6px;border:1px dashed #8aa4c8;background:#fffef5;font-variant-numeric:tabular-nums}
+  .quadro td.ed input.pct{width:70px;text-align:center}
+  .quadro td.neg{color:var(--vm);font-weight:700}
+  .quadro td.nome input{text-align:left}
+  .barra{height:6px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-top:3px}
+  .barra i{display:block;height:100%;background:var(--vd)}
+  .barra i.alto{background:var(--lj)}.barra i.estour{background:var(--vm)}
+  .tab{overflow:auto;background:#fff;border:1px solid var(--bor);border-radius:12px}
+  table.lanc{border-collapse:collapse;width:100%;font-size:13px;min-width:1050px}
+  .lanc th{background:#eef2f7;color:var(--az);text-align:left;padding:7px 8px;cursor:pointer;white-space:nowrap;position:sticky;top:0}
+  .lanc td{padding:6px 8px;border-top:1px solid #edf0f4;white-space:nowrap}
+  .lanc td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .lanc tfoot td{font-weight:700;background:#f7f9fc}
+  .st{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700}
+  .st-APROVADO{background:#c6efce;color:#006100}.st-PENDENTE{background:#ffeb9c;color:#9c5700}.st-REPROVADO{background:#ffc7ce;color:#9c0006}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;z-index:20;overflow:auto}
+  .modal .caixa{width:100%;max-width:760px}
+  .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 14px}
+  .grade .l3{grid-column:span 3}
+  .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .aviso{background:#fff7e0;border:1px solid #f1d58a;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+  .nota{font-size:12px;color:var(--sub)}
+  .salvo{font-size:12px;color:#c7f0d4}
+  .vazio{padding:30px;text-align:center;color:var(--sub)}
+  @media (max-width:700px){.grade{grid-template-columns:1fr 1fr}.grade .l3{grid-column:span 2}}
+  @media print{.topo,.linha,.dir,.acoesCol{display:none!important}body{background:#fff}main{padding:0}}
+</style>
+</head>
+<body>
+
+<div id="login" class="caixa">
+  <h1>💰 Budget 2026 — Fatura "A"</h1>
+  <p style="margin:0 0 16px;color:var(--sub);font-size:13px" id="loginTxt">Digite a senha para ver o budget.</p>
+  <form id="fLogin">
+    <div id="blocoCriar" style="display:none">
+      <label>Token do GitHub (fica só neste computador)</label><input type="password" id="tokIni" autocomplete="off"><br><br>
+    </div>
+    <label for="senha">Senha</label><input type="password" id="senha" autocomplete="current-password">
+    <div id="blocoSenha2" style="display:none"><br><label for="senha2">Repita a senha</label><input type="password" id="senha2" autocomplete="new-password"></div>
+    <div class="erro" id="erroLogin"></div>
+    <button class="bt" style="width:100%" id="btEntrar">Entrar</button>
+  </form>
+</div>
+
+<div id="app" style="display:none">
+  <div class="topo">
+    <b>💰 Budget 2026 — Fatura "A"</b><span class="esp" id="atualizado"></span><span class="salvo" id="salvo"></span>
+    <span style="display:flex;gap:4px;background:rgba(255,255,255,.12);padding:3px;border-radius:10px">
+      <button class="aba on" data-v="vBudget">📊 Budget</button><button class="aba" data-v="vLanc">🧾 Lançamentos</button></span>
+    <button class="bt2" id="btToken">🔑 Token</button>
+    <button class="bt2" id="btSair">Sair</button>
+  </div>
+  <main>
+    <div id="semToken" class="aviso" style="display:none">Modo só leitura: para lançar ou alterar valores, clique em <b>🔑 Token</b> e cole o token do GitHub deste computador.</div>
+
+    <!-- ===================== BUDGET ===================== -->
+    <div id="vBudget">
+      <div class="linha">
+        <label style="margin:0">Mês</label><select id="selMes"></select>
+        <span class="nota" id="notaMes"></span>
+        <button class="bt2" id="btImprimir" style="margin-left:auto">🖨 Imprimir</button>
+      </div>
+      <div class="cards" id="cards"></div>
+
+      <div class="caixa bloco">
+        <h2>📋 Divisão por coordenação dos gastos de Fatura "A" <span class="q">— edite o <b>valor da tarefa</b> e o <b>percentual</b>; o valor gasto vem dos lançamentos <b>APROVADOS</b> do mês</span></h2>
+        <div style="overflow:auto"><table class="quadro" id="quadro1"></table></div>
+        <p class="nota" style="margin:8px 0 0">Material → Tarefa 09 (Material Consumível) · Serviço → Tarefa 08 (Manut. de Equipamentos). O mês do gasto é o <b>Mês Aprovação</b> do lançamento.</p>
+      </div>
+
+      <div class="caixa bloco">
+        <h2>🤝 Budget Total — Serviços Contrato Mensal <span class="q">— edite os valores mensais de cada empresa</span>
+          <span class="dir"><button class="bt2" id="btAddContrato">＋ Empresa</button></span></h2>
+        <div style="overflow:auto;max-width:640px"><table class="quadro" id="quadro2"></table></div>
+      </div>
+    </div>
+
+    <!-- ===================== LANÇAMENTOS ===================== -->
+    <div id="vLanc" style="display:none">
+      <div class="linha">
+        <input id="fBusca" type="search" placeholder="🔎 Buscar (requisição, tipo...)" style="min-width:230px">
+        <select id="fMes"></select><select id="fCoord"></select><select id="fDesp"></select><select id="fTipo"></select><select id="fAprov"></select>
+        <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="bt3" id="btNovo">＋ Novo lançamento</button>
+          <button class="bt2" id="btColar">📋 Colar do Excel</button>
+          <button class="bt2" id="btCsv">⬇ Baixar (Excel)</button>
+        </span>
+      </div>
+      <div class="tab"><table class="lanc" id="tabLanc"></table></div>
+    </div>
+  </main>
+</div>
+
+<!-- modal lançamento -->
+<div id="modal" class="modal" style="display:none"><div class="caixa">
+  <h2 style="margin:0 0 12px;color:var(--az)" id="mTitulo">Novo lançamento</h2>
+  <div class="grade">
+    <div><label>Requisição (RMS)</label><input id="m_req" placeholder="RM-000000"></div>
+    <div><label>Coordenador</label><select id="m_coord"></select></div>
+    <div><label>Data</label><input id="m_data" type="date"></div>
+    <div><label>Valor (R$)</label><input id="m_valor" inputmode="decimal"></div>
+    <div><label>Reembolso</label><select id="m_reemb"><option>NÃO</option><option>SIM</option></select></div>
+    <div><label>Despesa</label><select id="m_desp"><option>MATERIAL</option><option>SERVIÇO</option></select></div>
+    <div><label>Tipo</label><input id="m_tipo" list="dl_tipo"></div>
+    <div><label>Aprovação</label><select id="m_aprov"><option>APROVADO</option><option>PENDENTE</option><option>REPROVADO</option></select></div>
+    <div><label>Mês Aprovação</label><input id="m_mes" type="month"></div>
+    <div class="l3"><label>Observação</label><input id="m_obs"></div>
+  </div>
+  <div class="erro" id="erroModal"></div>
+  <div class="acoes"><button class="bt2" id="mExcluir" style="margin-right:auto;color:var(--vm)">🗑 Excluir</button><button class="bt2" id="mCancelar">Cancelar</button><button class="bt" id="mSalvar">💾 Salvar</button></div>
+</div></div>
+
+<!-- modal colar -->
+<div id="modalColar" class="modal" style="display:none"><div class="caixa">
+  <h2 style="margin:0 0 6px;color:var(--az)">📋 Colar lançamentos do Excel</h2>
+  <p class="nota" style="margin:0 0 10px">No Excel, selecione as linhas <b>com o cabeçalho</b> (Requisição, Coordenador, Data, Valor, Reembolso, Despesa, Tipo, Aprovação, Mês Aprovação), copie (Ctrl+C) e cole aqui (Ctrl+V). Requisição que já existe é atualizada; nova é incluída.</p>
+  <textarea id="colarTxt" rows="10" style="font-family:Consolas,monospace;font-size:12px"></textarea>
+  <div class="nota" id="colarPrev" style="margin-top:6px"></div>
+  <div class="erro" id="erroColar"></div>
+  <div class="acoes"><button class="bt2" id="cCancelar">Cancelar</button><button class="bt" id="cSalvar">💾 Importar</button></div>
+</div></div>
+
+<datalist id="dl_tipo"></datalist>
+
+<script>
+(function(){
+  'use strict';
+  const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
+  const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const MESC = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const ARQ = 'budget.enc.json';
+  const DONO = location.hostname.endsWith('github.io') ? location.hostname.split('.')[0] : 'Engemon-painel';
+  const REPO = (location.hostname.endsWith('github.io') && location.pathname.split('/')[1]) || 'Budget';
+  const API = `https://api.github.com/repos/${DONO}/${REPO}/contents/`;
+  const CHAVE_TOK = 'budget_token';
+  // Despesa do lançamento -> tarefa do quadro 1
+  const TAREFAS = [
+    { id: '09', nome: 'Material Consumível (Tarefa 09)', desp: 'MATERIAL' },
+    { id: '08', nome: 'Manut. de Equipamentos (Tarefa 08)', desp: 'SERVICO' }
+  ];
+  const COORDS_PADRAO = ['COORD_CENTRAIS DIAMANTES', 'COORD_REDE MÓVEL'];
+  // valores iniciais (print do Excel) — usados só na criação da base
+  const BUDGET_INICIAL = {
+    tarefas: { '09': { total: 165036.72, pct: { 'COORD_CENTRAIS DIAMANTES': 40, 'COORD_REDE MÓVEL': 60 } },
+               '08': { total: 52715.32,  pct: { 'COORD_CENTRAIS DIAMANTES': 40, 'COORD_REDE MÓVEL': 60 } } },
+    contratos: [
+      { nome: 'Pisteker Elétricos (Cabine Primária)', valor: 21600 },
+      { nome: 'Clean Water Tratamento Químico Água', valor: 13950 },
+      { nome: 'Union Sistemas (No Break)', valor: 39650 },
+      { nome: 'Frandor (Inversores)', valor: 11037.01 },
+      { nome: 'Energ (Geradores)', valor: 229724.2 },
+      { nome: 'Serviço de Escolta - TTC', valor: 50694.4 },
+      { nome: 'Serviço de Motoboy - LOGMOTOS', valor: 5400 },
+      { nome: 'LC Zeladoria', valor: 11400 }
+    ]
+  };
+  let SAL = null, CHAVE = null, SHA = null, DADOS = null, EDIT = null, ORD = { k: 'data', d: -1 }, MES_SEL = '';
+
+  // ---------- utilidades ----------
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const br = d => d ? d.slice(8,10) + '/' + d.slice(5,7) + '/' + d.slice(0,4) : '';
+  const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const n2 = v => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pctTxt = v => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+  const mesTxt = m => m ? MES[+m.slice(5,7) - 1] + '/' + m.slice(0,4) : '';
+  const mesCurto = m => m ? MESC[+m.slice(5,7) - 1] + '/' + m.slice(2,4) : '';
+  const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  const mesAtual = () => hoje().slice(0, 7);
+  const addMes = (m, n) => { let y = +m.slice(0,4), mm = +m.slice(5,7) + n; while (mm > 12) { mm -= 12; y++; } while (mm < 1) { mm += 12; y--; } return y + '-' + String(mm).padStart(2,'0'); };
+  const semAc = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  const b64 = u => { let s = ''; const a = new Uint8Array(u); for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const tok = () => { try { return localStorage.getItem(CHAVE_TOK) || ''; } catch (x) { return ''; } };
+  const setTok = t => { try { t ? localStorage.setItem(CHAVE_TOK, t) : localStorage.removeItem(CHAVE_TOK); } catch (x) {} };
+  const num = s => { if (typeof s === 'number') return Math.round(s * 100) / 100; s = String(s ?? '').replace(/[R$\s%]/g, ''); if (/,\d{1,2}$/.test(s) || (s.indexOf(',') >= 0 && s.indexOf('.') >= 0)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(',', '.'); return Math.round(parseFloat(s) * 100) / 100 || 0; };
+  const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // ---------- criptografia ----------
+  async function derivar(senha, sal){
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sal, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function cifrar(bytes){ const iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, CHAVE, bytes)) }; }
+  async function decifrar(o){ return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, CHAVE, unb64(o.ct))); }
+
+  // ---------- GitHub ----------
+  async function gh(caminho, op){
+    const r = await fetch(API + caminho, Object.assign({ headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json' } }, op || {}));
+    if (r.status === 401) throw new Error('Token recusado pelo GitHub (401). Gere outro e cole em 🔑 Token.');
+    if (r.status === 403) throw new Error('Token sem permissão de escrita neste repositório (403).');
+    return r;
+  }
+  async function lerArquivo(){
+    if (tok()) {
+      const r = await gh(ARQ + '?t=' + Date.now(), { cache: 'no-store' });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('Erro ao ler do GitHub (' + r.status + ').');
+      const j = await r.json(); SHA = j.sha;
+      return JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\n/g, ''))));
+    }
+    const r = await fetch(ARQ + '?t=' + Date.now(), { cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('Erro ao ler o budget (' + r.status + ').');
+    return r.json();
+  }
+  async function gravar(caminho, texto, sha, msg){
+    const corpo = { message: msg, content: b64(new TextEncoder().encode(texto)) }; if (sha) corpo.sha = sha;
+    const r = await gh(caminho, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    if (r.status === 409 || r.status === 422) throw new Error('CONFLITO');
+    if (!r.ok) throw new Error('Não consegui salvar no GitHub (' + r.status + ').');
+    return (await r.json()).content.sha;
+  }
+  async function salvarDados(msg){
+    if (!tok()) throw new Error('Sem token: clique em 🔑 Token antes de salvar.');
+    DADOS.atualizado = new Date().toISOString();
+    const pacote = Object.assign({ v: 1, sal: b64(SAL) }, await cifrar(new TextEncoder().encode(JSON.stringify(DADOS))));
+    $('#salvo').textContent = 'salvando…';
+    try { SHA = await gravar(ARQ, JSON.stringify(pacote), SHA, msg); $('#salvo').textContent = '✓ salvo'; mostrarAtualizado(); }
+    catch (e) {
+      $('#salvo').textContent = '';
+      if (e.message !== 'CONFLITO') throw e;
+      throw new Error('Outra pessoa salvou ao mesmo tempo. Recarregue a página (F5) e faça de novo.');
+    }
+  }
+  // salva alguns instantes depois da última edição (várias edições seguidas = 1 gravação)
+  let tSalvar = null;
+  function salvarDepois(msg){
+    if (!tok()) { alert('Modo só leitura: clique em 🔑 Token para poder salvar.'); return; }
+    $('#salvo').textContent = 'alterado…';
+    clearTimeout(tSalvar);
+    tSalvar = setTimeout(() => salvarDados(msg).catch(e => alert(e.message)), 900);
+  }
+
+  // ---------- login / primeira carga ----------
+  let MODO_CRIAR = false;
+  async function iniciar(){
+    try {
+      const f = await lerArquivo();
+      if (!f) {
+        MODO_CRIAR = true; $('#blocoCriar').style.display = ''; $('#blocoSenha2').style.display = '';
+        $('#loginTxt').textContent = 'Primeira vez: cole o token do GitHub e crie a senha do budget.';
+        $('#btEntrar').textContent = 'Criar base do budget';
+      } else window.__pacote = f;
+    } catch (e) { $('#erroLogin').textContent = e.message; }
+  }
+  $('#fLogin').onsubmit = async ev => {
+    ev.preventDefault(); const er = $('#erroLogin'); er.textContent = '';
+    const senha = $('#senha').value; if (!senha) { er.textContent = 'Digite a senha.'; return; }
+    try {
+      if (MODO_CRIAR) {
+        if (senha.length < 8) throw new Error('Use pelo menos 8 caracteres na senha.');
+        if (senha !== $('#senha2').value) throw new Error('As duas senhas não são iguais.');
+        const t = $('#tokIni').value.trim(); if (!t) throw new Error('Cole o token do GitHub.');
+        setTok(t);
+        SAL = crypto.getRandomValues(new Uint8Array(16)); CHAVE = await derivar(senha, SAL);
+        const m = mesAtual();
+        DADOS = { versao: 1, coords: COORDS_PADRAO.slice(), meses: {}, lancamentos: [] };
+        DADOS.meses[m] = JSON.parse(JSON.stringify(BUDGET_INICIAL));
+        SHA = null;
+        $('#btEntrar').disabled = true; $('#btEntrar').textContent = 'Enviando...';
+        await salvarDados('Base inicial do budget');
+      } else {
+        const p = window.__pacote || await lerArquivo();
+        SAL = unb64(p.sal); CHAVE = await derivar(senha, SAL);
+        try { DADOS = JSON.parse(new TextDecoder().decode(await decifrar(p))); } catch (x) { throw new Error('Senha incorreta.'); }
+      }
+      DADOS.coords = DADOS.coords || COORDS_PADRAO.slice(); DADOS.meses = DADOS.meses || {}; DADOS.lancamentos = DADOS.lancamentos || [];
+      $('#login').style.display = 'none'; $('#app').style.display = '';
+      $('#semToken').style.display = tok() ? 'none' : '';
+      MES_SEL = mesAtual(); mostrarAtualizado(); montarMeses(); render();
+    } catch (e) { er.textContent = e.message; $('#btEntrar').disabled = false; if (MODO_CRIAR) $('#btEntrar').textContent = 'Criar base do budget'; }
+  };
+  $('#btSair').onclick = () => location.reload();
+  $('#btToken').onclick = () => {
+    const t = prompt('Cole o token do GitHub (fica salvo só neste navegador). Deixe vazio para apagar.', '');
+    if (t === null) return; setTok(t.trim()); location.reload();
+  };
+  function mostrarAtualizado(){ $('#atualizado').textContent = DADOS && DADOS.atualizado ? 'atualizado em ' + new Date(DADOS.atualizado).toLocaleString('pt-BR') : ''; }
+
+  // abas
+  $$('.aba').forEach(b => b.onclick = () => {
+    $$('.aba').forEach(x => x.classList.toggle('on', x === b));
+    ['vBudget', 'vLanc'].forEach(v => { $('#' + v).style.display = v === b.dataset.v ? '' : 'none'; });
+    render();
+  });
+
+  // ---------- budget do mês ----------
+  // o mês sem budget próprio usa o do último mês anterior que tiver (e vira dele quando você editar)
+  function budgetBase(m){
+    if (DADOS.meses[m]) return { b: DADOS.meses[m], de: m };
+    const ant = Object.keys(DADOS.meses).filter(x => x < m).sort().pop() || Object.keys(DADOS.meses).sort()[0];
+    return { b: ant ? DADOS.meses[ant] : JSON.parse(JSON.stringify(BUDGET_INICIAL)), de: ant || '' };
+  }
+  function budgetEditavel(m){
+    if (!DADOS.meses[m]) DADOS.meses[m] = JSON.parse(JSON.stringify(budgetBase(m).b));
+    return DADOS.meses[m];
+  }
+  const tarefaDe = l => semAc(l.despesa).indexOf('SERV') === 0 ? '08' : '09';
+  const mesDoLanc = l => l.mes || (l.data ? l.data.slice(0, 7) : '');
+  const aprovado = l => semAc(l.aprovacao) === 'APROVADO';
+  function gastos(m){
+    const g = {}, pend = {};
+    DADOS.lancamentos.forEach(l => {
+      if (mesDoLanc(l) !== m) return;
+      const k = tarefaDe(l) + '|' + l.coord;
+      if (aprovado(l)) g[k] = (g[k] || 0) + num(l.valor);
+      else if (semAc(l.aprovacao) === 'PENDENTE') pend[k] = (pend[k] || 0) + num(l.valor);
+    });
+    return { g, pend };
+  }
+
+  function montarMeses(){
+    const ms = new Set([mesAtual(), addMes(mesAtual(), 1)]);
+    Object.keys(DADOS.meses).forEach(m => ms.add(m));
+    DADOS.lancamentos.forEach(l => { const m = mesDoLanc(l); if (m) ms.add(m); });
+    const lista = Array.from(ms).sort().reverse();
+    $('#selMes').innerHTML = lista.map(m => `<option value="${m}"${m === MES_SEL ? ' selected' : ''}>${mesTxt(m)}${m === mesAtual() ? ' (atual)' : ''}</option>`).join('');
+    $('#selMes').onchange = () => { MES_SEL = $('#selMes').value; render(); };
+  }
+
+  function render(){
+    if ($('#vBudget').style.display !== 'none') renderBudget(); else renderLanc();
+  }
+
+  function renderBudget(){
+    const m = MES_SEL, base = budgetBase(m), B = base.b, { g, pend } = gastos(m);
+    $('#notaMes').innerHTML = DADOS.meses[m] ? '' : (base.de ? `Sem budget próprio: usando os valores de <b>${esc(mesTxt(base.de))}</b> (ao editar, vira o budget de ${esc(mesTxt(m))}).` : '');
+    const C = DADOS.coords;
+    let h = `<thead><tr><th>Regional</th><th>Percentual Revisado</th><th>Valor Mensal</th><th>Valor Gasto</th><th>Saldo Restante</th><th>% usado</th><th>Pendente aprovação</th></tr></thead><tbody>`;
+    let totM = 0, totG = 0;
+    const totT = {};
+    TAREFAS.forEach(t => {
+      const T = B.tarefas[t.id] || { total: 0, pct: {} };
+      let sm = 0, sg = 0;
+      C.forEach((c, i) => {
+        const pct = Number(T.pct[c] ?? 0), vm = Math.round(T.total * pct) / 100, vg = g[t.id + '|' + c] || 0, sal = vm - vg, us = vm ? vg / vm * 100 : 0, pd = pend[t.id + '|' + c] || 0;
+        sm += vm; sg += vg;
+        h += `<tr class="${i % 2 ? 'alt' : ''}"><td>${esc(c)}</td>
+          <td class="c ed"><input class="pct" data-t="${t.id}" data-c="${esc(c)}" value="${esc(pctTxt(pct).replace('%', ''))}">%</td>
+          <td class="num">${brl(vm)}</td><td class="num">${vg ? brl(vg) : 'R$ -'}</td><td class="num${sal < 0 ? ' neg' : ''}">${brl(sal)}</td>
+          <td>${pctTxt(Math.round(us * 10) / 10)}<div class="barra"><i class="${us > 100 ? 'estour' : us > 85 ? 'alto' : ''}" style="width:${Math.min(us, 100)}%"></i></div></td>
+          <td class="num">${pd ? brl(pd) : ''}</td></tr>`;
+      });
+      const somaPct = C.reduce((a, c) => a + Number(T.pct[c] ?? 0), 0);
+      totT[t.id] = { m: sm, g: sg };
+      totM += sm; totG += sg;
+      h += `<tr class="tot"><td>Total ${esc(t.nome)}</td><td class="c${Math.abs(somaPct - 100) > 0.01 ? ' neg' : ''}">${pctTxt(somaPct)}</td>
+        <td class="num ed"><input class="tot" data-t="${t.id}" value="${n2(T.total)}" title="Valor total da tarefa no mês"></td>
+        <td class="num">${brl(sg)}</td><td class="num${sm - sg < 0 ? ' neg' : ''}">${brl(sm - sg)}</td><td>${pctTxt(sm ? Math.round(sg / sm * 1000) / 10 : 0)}</td><td></td></tr>`;
+    });
+    h += `<tr class="ger"><td>TOTAL FATURA "A"</td><td></td><td class="num">${brl(totM)}</td><td class="num">${brl(totG)}</td><td class="num">${brl(totM - totG)}</td><td>${pctTxt(totM ? Math.round(totG / totM * 1000) / 10 : 0)}</td><td></td></tr></tbody>`;
+    $('#quadro1').innerHTML = h;
+    $$('#quadro1 input.pct').forEach(i => i.onchange = () => {
+      const b = budgetEditavel(m); b.tarefas[i.dataset.t] = b.tarefas[i.dataset.t] || { total: 0, pct: {} };
+      b.tarefas[i.dataset.t].pct[i.dataset.c] = num(i.value); renderBudget(); salvarDepois('Percentual ' + i.dataset.c + ' · ' + mesTxt(m));
+    });
+    $$('#quadro1 input.tot').forEach(i => i.onchange = () => {
+      const b = budgetEditavel(m); b.tarefas[i.dataset.t] = b.tarefas[i.dataset.t] || { total: 0, pct: {} };
+      b.tarefas[i.dataset.t].total = num(i.value); renderBudget(); salvarDepois('Valor da tarefa ' + i.dataset.t + ' · ' + mesTxt(m));
+    });
+
+    // quadro 2 — contratos
+    const K = B.contratos || [];
+    let h2 = `<thead><tr><th style="min-width:300px">Empresa / serviço</th><th>Valor mensal</th><th class="acoesCol"></th></tr></thead><tbody>`;
+    K.forEach((k, i) => {
+      h2 += `<tr class="${i % 2 ? 'alt' : ''}"><td class="ed nome"><input class="kn" data-i="${i}" value="${esc(k.nome)}"></td>
+        <td class="num ed"><input class="kv" data-i="${i}" value="${n2(k.valor)}"></td>
+        <td class="c acoesCol"><button class="btx" data-del="${i}" title="Tirar esta empresa">🗑</button></td></tr>`;
+    });
+    const somaK = K.reduce((a, k) => a + num(k.valor), 0);
+    h2 += `<tr class="tot"><td>Soma (Empr. Contratada)</td><td class="num">${brl(somaK)}</td><td class="acoesCol"></td></tr></tbody>`;
+    $('#quadro2').innerHTML = h2;
+    $$('#quadro2 input.kn').forEach(i => i.onchange = () => { budgetEditavel(m).contratos[+i.dataset.i].nome = i.value.trim(); salvarDepois('Contrato renomeado · ' + mesTxt(m)); });
+    $$('#quadro2 input.kv').forEach(i => i.onchange = () => { budgetEditavel(m).contratos[+i.dataset.i].valor = num(i.value); renderBudget(); salvarDepois('Valor de contrato · ' + mesTxt(m)); });
+    $$('#quadro2 button[data-del]').forEach(b => b.onclick = () => {
+      const k = budgetEditavel(m).contratos[+b.dataset.del];
+      if (!confirm('Tirar "' + k.nome + '" do budget de ' + mesTxt(m) + '?')) return;
+      budgetEditavel(m).contratos.splice(+b.dataset.del, 1); renderBudget(); salvarDepois('Contrato removido · ' + mesTxt(m));
+    });
+
+    // cards
+    const pdTot = Object.values(pend).reduce((a, v) => a + v, 0);
+    const nL = DADOS.lancamentos.filter(l => mesDoLanc(l) === m && aprovado(l)).length;
+    $('#cards').innerHTML =
+      `<div class="card"><h3>Budget Fatura "A"</h3><div class="v">${brl(totM)}</div><div class="s">${esc(mesTxt(m))}</div></div>` +
+      `<div class="card g"><h3>Gasto (aprovado)</h3><div class="v">${brl(totG)}</div><div class="s"><b>${pctTxt(totM ? Math.round(totG / totM * 1000) / 10 : 0)}</b> do budget · ${nL} lançamento(s)</div></div>` +
+      `<div class="card ${totM - totG < 0 ? 'neg' : 'ok'}"><h3>Saldo restante</h3><div class="v">${brl(totM - totG)}</div><div class="s">${pdTot ? brl(pdTot) + ' aguardando aprovação' : 'nada pendente de aprovação'}</div></div>` +
+      `<div class="card"><h3>Serviços contrato mensal</h3><div class="v">${brl(somaK)}</div><div class="s">${K.length} empresa(s)</div></div>`;
+  }
+  $('#btAddContrato').onclick = () => {
+    const nome = prompt('Nome da empresa / serviço:'); if (!nome) return;
+    const v = prompt('Valor mensal (R$):', '0,00'); if (v === null) return;
+    const b = budgetEditavel(MES_SEL); b.contratos = b.contratos || []; b.contratos.push({ nome: nome.trim(), valor: num(v) });
+    renderBudget(); salvarDepois('Contrato incluído · ' + mesTxt(MES_SEL));
+  };
+  $('#btImprimir').onclick = () => print();
+
+  // ---------- lançamentos ----------
+  function opcoes(sel, rot, vals, fmt){
+    const atual = $(sel).value;
+    $(sel).innerHTML = `<option value="">${rot}</option>` + vals.map(v => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(fmt ? fmt(v) : v)}</option>`).join('');
+  }
+  function renderLanc(){
+    const L = DADOS.lancamentos;
+    opcoes('#fMes', 'Mês aprovação: todos', Array.from(new Set(L.map(mesDoLanc).filter(Boolean))).sort().reverse(), mesTxt);
+    opcoes('#fCoord', 'Coordenador: todos', Array.from(new Set(DADOS.coords.concat(L.map(l => l.coord)).filter(Boolean))).sort());
+    opcoes('#fDesp', 'Despesa: todas', Array.from(new Set(L.map(l => l.despesa).filter(Boolean))).sort());
+    opcoes('#fTipo', 'Tipo: todos', Array.from(new Set(L.map(l => l.tipo).filter(Boolean))).sort());
+    opcoes('#fAprov', 'Aprovação: todas', Array.from(new Set(['APROVADO', 'PENDENTE', 'REPROVADO'].concat(L.map(l => l.aprovacao)).filter(Boolean))));
+    $('#dl_tipo').innerHTML = Array.from(new Set(['CORRETIVA_AFAZ', 'CORRETIVA_ENERG', 'PREVENTIVA', 'ZELADORIA', 'USO GERAL'].concat(L.map(l => l.tipo)).filter(Boolean))).sort().map(t => `<option value="${esc(t)}">`).join('');
+    const b = semAc($('#fBusca').value), fm = $('#fMes').value, fc = $('#fCoord').value, fd = $('#fDesp').value, ft = $('#fTipo').value, fa = $('#fAprov').value;
+    const rs = L.filter(l => (!fm || mesDoLanc(l) === fm) && (!fc || l.coord === fc) && (!fd || l.despesa === fd) && (!ft || l.tipo === ft) && (!fa || l.aprovacao === fa) &&
+      (!b || semAc([l.req, l.coord, l.tipo, l.despesa, l.obs].join(' ')).indexOf(b) >= 0));
+    const val = { req: l => l.req, coord: l => l.coord, data: l => l.data, valor: l => num(l.valor), reemb: l => l.reemb, despesa: l => l.despesa, tipo: l => l.tipo, aprovacao: l => l.aprovacao, mes: mesDoLanc };
+    const f = val[ORD.k];
+    rs.sort((a, c) => { const x = f(a), y = f(c); return (typeof x === 'number' ? x - y : String(x || '').localeCompare(String(y || ''))) * ORD.d; });
+    const th = (k, t, cl) => `<th data-k="${k}" class="${cl || ''}">${t}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+    const soma = rs.reduce((a, l) => a + num(l.valor), 0), somaAp = rs.filter(aprovado).reduce((a, l) => a + num(l.valor), 0);
+    $('#tabLanc').innerHTML = `<thead><tr>${th('req', 'Requisição')}${th('coord', 'Coordenador')}${th('data', 'Data')}${th('valor', 'Valor', 'num')}${th('reemb', 'Reembolso')}${th('despesa', 'Despesa')}${th('tipo', 'Tipo')}${th('aprovacao', 'Aprovação')}${th('mes', 'Mês Aprovação')}<th class="acoesCol"></th></tr></thead><tbody>` +
+      (rs.length ? rs.map(l => `<tr><td><b>${esc(l.req)}</b></td><td>${esc(l.coord)}</td><td>${br(l.data)}</td><td class="num">${brl(l.valor)}</td><td>${esc(l.reemb)}</td><td>${esc(l.despesa)}</td><td>${esc(l.tipo)}</td>
+        <td><span class="st st-${esc(semAc(l.aprovacao))}">${esc(l.aprovacao)}</span></td><td>${esc(mesCurto(mesDoLanc(l)))}</td><td class="acoesCol"><button class="btx" data-ed="${esc(l.id)}" title="Editar">✏️</button></td></tr>`).join('')
+       : `<tr><td colspan="10" class="vazio">Nenhum lançamento${L.length ? ' com esses filtros' : ' ainda — clique em ＋ Novo lançamento ou 📋 Colar do Excel'}.</td></tr>`) +
+      `</tbody><tfoot><tr><td colspan="3">${rs.length} lançamento(s)</td><td class="num">${brl(soma)}</td><td colspan="6">aprovados: <b>${brl(somaAp)}</b></td></tr></tfoot>`;
+    $$('#tabLanc th[data-k]').forEach(t => t.onclick = () => { ORD = { k: t.dataset.k, d: ORD.k === t.dataset.k ? -ORD.d : 1 }; renderLanc(); });
+    $$('#tabLanc button[data-ed]').forEach(bt => bt.onclick = () => abrir(L.find(l => l.id === bt.dataset.ed)));
+  }
+  ['#fBusca', '#fMes', '#fCoord', '#fDesp', '#fTipo', '#fAprov'].forEach(s => { $(s).oninput = renderLanc; });
+
+  function abrir(l){
+    EDIT = l || null;
+    $('#mTitulo').textContent = l ? 'Editar lançamento ' + (l.req || '') : 'Novo lançamento';
+    $('#m_coord').innerHTML = Array.from(new Set(DADOS.coords.concat(l && l.coord ? [l.coord] : []))).map(c => `<option>${esc(c)}</option>`).join('');
+    $('#m_req').value = l ? l.req || '' : '';
+    $('#m_coord').value = l ? l.coord : DADOS.coords[0];
+    $('#m_data').value = l ? l.data || '' : hoje();
+    $('#m_valor').value = l ? n2(l.valor) : '';
+    $('#m_reemb').value = l ? l.reemb || 'NÃO' : 'NÃO';
+    $('#m_desp').value = l && semAc(l.despesa).indexOf('SERV') === 0 ? 'SERVIÇO' : 'MATERIAL';
+    $('#m_tipo').value = l ? l.tipo || '' : '';
+    $('#m_aprov').value = l ? (['APROVADO', 'PENDENTE', 'REPROVADO'].indexOf(semAc(l.aprovacao)) >= 0 ? semAc(l.aprovacao) : 'PENDENTE') : 'APROVADO';
+    $('#m_mes').value = l ? mesDoLanc(l) : mesAtual();
+    $('#m_obs').value = l ? l.obs || '' : '';
+    $('#mExcluir').style.display = l ? '' : 'none';
+    $('#erroModal').textContent = '';
+    $('#modal').style.display = '';
+  }
+  $('#btNovo').onclick = () => { if (!tok()) return alert('Modo só leitura: clique em 🔑 Token.'); abrir(null); };
+  $('#mCancelar').onclick = () => { $('#modal').style.display = 'none'; };
+  $('#mSalvar').onclick = async () => {
+    const er = $('#erroModal'); er.textContent = '';
+    const l = { id: EDIT ? EDIT.id : novoId(), req: $('#m_req').value.trim().toUpperCase(), coord: $('#m_coord').value, data: $('#m_data').value, valor: num($('#m_valor').value),
+      reemb: $('#m_reemb').value, despesa: $('#m_desp').value, tipo: $('#m_tipo').value.trim().toUpperCase(), aprovacao: $('#m_aprov').value, mes: $('#m_mes').value, obs: $('#m_obs').value.trim() };
+    if (!l.valor) { er.textContent = 'Informe o valor.'; return; }
+    if (!l.mes && !l.data) { er.textContent = 'Informe a data ou o mês de aprovação.'; return; }
+    if (l.req && DADOS.lancamentos.some(x => x.req === l.req && x.id !== l.id)) { er.textContent = 'Já existe um lançamento com a requisição ' + l.req + '.'; return; }
+    const i = DADOS.lancamentos.findIndex(x => x.id === l.id);
+    const antes = i >= 0 ? DADOS.lancamentos[i] : null;
+    if (i >= 0) DADOS.lancamentos[i] = l; else DADOS.lancamentos.push(l);
+    $('#mSalvar').disabled = true;
+    try { await salvarDados((antes ? 'Lançamento alterado ' : 'Lançamento ') + (l.req || '') + ' ' + brl(l.valor)); $('#modal').style.display = 'none'; montarMeses(); render(); }
+    catch (e) { if (antes) DADOS.lancamentos[i] = antes; else DADOS.lancamentos.pop(); er.textContent = e.message; }
+    $('#mSalvar').disabled = false;
+  };
+  $('#mExcluir').onclick = async () => {
+    if (!EDIT || !confirm('Excluir o lançamento ' + (EDIT.req || '') + ' de ' + brl(EDIT.valor) + '?')) return;
+    const i = DADOS.lancamentos.findIndex(x => x.id === EDIT.id), antes = DADOS.lancamentos[i];
+    DADOS.lancamentos.splice(i, 1);
+    try { await salvarDados('Lançamento excluído ' + (antes.req || '')); $('#modal').style.display = 'none'; render(); }
+    catch (e) { DADOS.lancamentos.splice(i, 0, antes); $('#erroModal').textContent = e.message; }
+  };
+
+  // ---------- colar do Excel ----------
+  function lerData(s){
+    s = String(s || '').trim(); let m;
+    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+    if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[0].slice(0, 10);
+    if (/^\d{5}$/.test(s)) return new Date(Math.round((+s - 25569) * 86400000)).toISOString().slice(0, 10);
+    return '';
+  }
+  function lerMes(s){
+    s = semAc(s).replace(/\./g, ''); let m;
+    if ((m = s.match(/^([A-Z]{3})[A-Z]*[\/\-\s]*(\d{2,4})$/))) { const i = MESC.indexOf(m[1].toLowerCase()); if (i >= 0) return (m[2].length === 2 ? '20' + m[2] : m[2]) + '-' + String(i + 1).padStart(2, '0'); }
+    if ((m = s.match(/^(\d{1,2})\/(\d{4})$/))) return m[2] + '-' + m[1].padStart(2, '0');
+    if ((m = s.match(/^(\d{4})-(\d{2})/))) return m[1] + '-' + m[2];
+    const d = lerData(s); return d ? d.slice(0, 7) : '';
+  }
+  function lerColado(txt){
+    const linhas = txt.split(/\r?\n/).filter(x => x.trim()).map(x => x.split('\t'));
+    if (!linhas.length) return { rs: [], erro: 'Nada colado.' };
+    const cab = linhas[0].map(semAc);
+    const col = (...nomes) => cab.findIndex(h => nomes.some(n => h === n || h.indexOf(n) === 0));
+    const ix = { req: col('REQUISICAO', 'RMS', 'RM'), coord: col('COORDENADOR'), data: col('DATA'), valor: col('VALOR'), reemb: col('REEMBOLSO'), despesa: col('DESPESA'), tipo: col('TIPO'), aprov: col('APROVACAO'), mes: col('MES APROVACAO', 'MES') };
+    if (ix.valor < 0 || ix.coord < 0) return { rs: [], erro: 'Não achei as colunas Coordenador e Valor no cabeçalho. Copie as linhas junto com o cabeçalho.' };
+    const g = (l, k) => ix[k] >= 0 ? String(l[ix[k]] ?? '').trim() : '';
+    const rs = linhas.slice(1).map(l => {
+      const data = lerData(g(l, 'data')), aprov = semAc(g(l, 'aprov')) || 'APROVADO';
+      return { req: g(l, 'req').toUpperCase(), coord: g(l, 'coord').toUpperCase(), data, valor: num(g(l, 'valor')), reemb: semAc(g(l, 'reemb')) === 'SIM' ? 'SIM' : 'NÃO',
+        despesa: semAc(g(l, 'despesa')).indexOf('SERV') === 0 ? 'SERVIÇO' : 'MATERIAL', tipo: g(l, 'tipo').toUpperCase(), aprovacao: aprov, mes: lerMes(g(l, 'mes')) || (data ? data.slice(0, 7) : ''), obs: '' };
+    }).filter(r => r.valor && r.coord);
+    return { rs, erro: rs.length ? '' : 'Nenhuma linha com coordenador e valor.' };
+  }
+  $('#btColar').onclick = () => { if (!tok()) return alert('Modo só leitura: clique em 🔑 Token.'); $('#colarTxt').value = ''; $('#colarPrev').textContent = ''; $('#erroColar').textContent = ''; $('#modalColar').style.display = ''; setTimeout(() => $('#colarTxt').focus(), 50); };
+  $('#cCancelar').onclick = () => { $('#modalColar').style.display = 'none'; };
+  $('#colarTxt').oninput = () => {
+    const { rs, erro } = lerColado($('#colarTxt').value);
+    const novos = rs.filter(r => !r.req || !DADOS.lancamentos.some(x => x.req === r.req)).length;
+    $('#colarPrev').innerHTML = rs.length ? `<b>${rs.length}</b> lançamento(s) lido(s): <b>${novos}</b> novo(s), <b>${rs.length - novos}</b> atualizado(s) · total ${brl(rs.reduce((a, r) => a + r.valor, 0))}` : '';
+    $('#erroColar').textContent = $('#colarTxt').value.trim() ? erro : '';
+  };
+  $('#cSalvar').onclick = async () => {
+    const { rs, erro } = lerColado($('#colarTxt').value);
+    if (!rs.length) { $('#erroColar').textContent = erro; return; }
+    const copia = JSON.parse(JSON.stringify(DADOS.lancamentos));
+    rs.forEach(r => {
+      const i = r.req ? DADOS.lancamentos.findIndex(x => x.req === r.req) : -1;
+      if (i >= 0) DADOS.lancamentos[i] = Object.assign({}, DADOS.lancamentos[i], r, { id: DADOS.lancamentos[i].id, obs: DADOS.lancamentos[i].obs || '' });
+      else DADOS.lancamentos.push(Object.assign({ id: novoId() }, r));
+      if (r.coord && DADOS.coords.indexOf(r.coord) < 0) DADOS.coords.push(r.coord);
+    });
+    $('#cSalvar').disabled = true;
+    try { await salvarDados('Importação do Excel: ' + rs.length + ' lançamento(s)'); $('#modalColar').style.display = 'none'; montarMeses(); render(); }
+    catch (e) { DADOS.lancamentos = copia; $('#erroColar').textContent = e.message; }
+    $('#cSalvar').disabled = false;
+  };
+
+  // ---------- baixar (abre no Excel) ----------
+  $('#btCsv').onclick = () => {
+    const cab = ['Requisição', 'Coordenador', 'Data', 'Valor', 'Reembolso', 'Despesa', 'Tipo', 'Aprovação', 'Mês Aprovação', 'Observação'];
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const linhas = DADOS.lancamentos.slice().sort((a, b) => String(a.data).localeCompare(String(b.data)))
+      .map(l => [l.req, l.coord, br(l.data), n2(l.valor), l.reemb, l.despesa, l.tipo, l.aprovacao, mesCurto(mesDoLanc(l)), l.obs].map(q).join(';'));
+    const blob = new Blob(['\ufeff' + cab.map(q).join(';') + '\r\n' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lancamentos_budget.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  iniciar();
+})();
+</script>
+</body>
+</html>
