@@ -157,7 +157,8 @@
       </div>
       <div class="aviso" id="gSemDados" style="display:none">Ainda não há lançamentos na base. Vá em <b>🧾 Lançamentos → ⬆ Subir planilha (.xlsx)</b> (ou 📋 Colar do Excel) e clique em <b>💾 Importar</b>.</div>
       <div class="cards" id="gCards"></div>
-      <div class="caixa bloco"><h2>📊 Budget x Gasto por mês <span class="q">— barra vermelha = passou do budget</span></h2><div id="g1"></div></div>
+      <div class="caixa bloco"><h2>💼 Resumo do controle de Caixa por mês <span class="q">— Orçamento total (Fatura A + Empreiteiros + Fatura B + Verba + Glosa) x Total Aprovado</span></h2><div id="g0"></div></div>
+      <div class="caixa bloco"><h2>📊 Fatura A — Budget x Gasto por mês <span class="q">— barra vermelha = passou do budget</span></h2><div id="g1"></div></div>
       <div class="gduas">
         <div class="caixa bloco"><h2>👥 Gasto por coordenação</h2><div id="g2"></div></div>
         <div class="caixa bloco"><h2>🧱 Material x Serviço</h2><div id="g3"></div></div>
@@ -671,6 +672,7 @@
   };
 
   // ---------- gráficos (NOVO 30/12/2026) ----------
+  let RESUMO_CX = null;
   const COR = { orc: '#b8c7dc', gasto: '#e07b00', estouro: '#c8102e', saldo: '#16803c', mat: '#47a9c4', serv: '#1b365d', reemb: '#7c3aed', fatB: '#c4b5fd' };
   const COR_COORD = ['#1b365d', '#47a9c4', '#7c3aed', '#16803c', '#e07b00', '#9ca3af'];
   const kfmt = v => { const a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1e6 ? (a / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : a >= 1e3 ? (a / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : a.toLocaleString('pt-BR', { maximumFractionDigits: 0 })); };
@@ -719,6 +721,12 @@
     return `<svg class="gsvg" viewBox="0 0 ${W} ${H}">` + itens.map((x, i) => { const w = (W - ml - mr) * x.v / max, yy = 4 + i * lh;
       return `<text x="${ml - 8}" y="${yy + 16}" text-anchor="end">${esc(x.n.length > 24 ? x.n.slice(0, 23) + '…' : x.n)}</text><rect x="${ml}" y="${yy + 4}" width="${Math.max(2, w)}" height="${lh - 9}" fill="${cor}" rx="3"><title>${esc(x.n)}: ${brl(x.v)}</title></rect><text x="${ml + w + 6}" y="${yy + 16}" font-weight="700">${brl(x.v)}</text>`; }).join('') + '</svg>';
   }
+  // NOVO (30/12/2026): orçamento e aprovado do Resumo do controle de Caixa num mês
+  function caixaDoMes(m, gastoA, apB){
+    const B = budgetBase(m).b, CX = B.caixa || {}, emp = (B.contratos || []).reduce((a, k) => a + num(k.valor), 0);
+    const orc = num(CX.faturaB) + emp + budgetDoMes(m) + num(CX.verba) + num(CX.glosa);
+    return { orc, ap: apB + emp + gastoA, emp };
+  }
   function renderGraf(){
     const L = DADOS.lancamentos;
     $('#gSemDados').style.display = L.length ? 'none' : '';
@@ -754,6 +762,16 @@
       `<div class="card"><h3>Média mensal de gasto</h3><div class="v">${brl(totG / mesesComGasto)}</div><div class="s">maior: ${gasto[iMax] ? esc(mesTxt(meses[iMax])) + ' · ' + brl(gasto[iMax]) : '—'}</div></div>` +
       (proj !== null ? `<div class="card ${proj > orc[iAt] && orc[iAt] ? 'neg' : 'ok'}"><h3>Projeção ${esc(mesTxt(mesAtual()))}</h3><div class="v">${brl(proj)}</div><div class="s">no ritmo de hoje · budget ${brl(orc[iAt])}</div></div>` : '') +
       `<div class="card"><h3>Fora do saldo</h3><div class="v">${brl(fora)}</div><div class="s">Reembolso SIM + Fatura B no período</div></div>`;
+    // Resumo de caixa (só sem filtro de coordenação: contratos não são por coordenação)
+    RESUMO_CX = null;
+    if (coord) $('#g0').innerHTML = '<p class="vazio">O resumo de caixa é da operação toda — escolha "Todas as coordenações".</p>';
+    else {
+      const fatBap = soma(l => aprovado(l) && faturaDe(l) === 'B');
+      const cx = meses.map((m, i) => caixaDoMes(m, gasto[i], fatBap[i]));
+      $('#g0').innerHTML = graficoBarras(meses, [{ nome: 'Orçamento total', cor: COR.orc, vals: cx.map(c => c.orc) }, { nome: 'Total Aprovado', cor: COR.serv, vals: cx.map(c => c.ap), rotulo: true, corPor: (i, v) => v > cx[i].orc ? COR.estouro : COR.serv }],
+        { h: 300, linha: { nome: 'Saldo', cor: COR.saldo, vals: cx.map(c => Math.max(0, c.orc - c.ap)) }, legExtra: `<span><i style="background:${COR.estouro}"></i>Aprovado acima do orçamento</span>` });
+      RESUMO_CX = cx;
+    }
     $('#g1').innerHTML = graficoBarras(meses, [{ nome: 'Budget', cor: COR.orc, vals: orc }, { nome: 'Gasto', cor: COR.gasto, vals: gasto, rotulo: true, corPor: (i, v) => v > orc[i] && orc[i] > 0 ? COR.estouro : COR.gasto }],
       { h: 280, linha: { nome: 'Saldo', cor: COR.saldo, vals: orc.map((o, i) => Math.max(0, o - gasto[i])) }, legExtra: `<span><i style="background:${COR.estouro}"></i>Gasto acima do budget</span>` });
     const cs = (coord ? [coord] : DADOS.coords);
@@ -764,12 +782,12 @@
     $('#g5').innerHTML = graficoBarras(meses, [{ nome: 'Reembolso SIM', cor: COR.reemb, vals: reemb }, { nome: 'Fatura B', cor: COR.fatB, vals: fatB }], { stack: true, h: 300, w: 560 });
     // tabela mês a mês
     let acO = 0, acG = 0;
-    $('#gTab').innerHTML = `<thead><tr><th>Mês</th><th>Budget</th><th>Gasto</th><th>Saldo</th><th>% usado</th><th>Acumulado budget</th><th>Acumulado gasto</th><th>Pendente aprovação</th><th>Reembolso SIM</th><th>Fatura B</th><th>Lançamentos</th></tr></thead><tbody>` +
+    $('#gTab').innerHTML = `<thead><tr><th>Mês</th>${coord ? '' : '<th>Orçamento total (caixa)</th><th>Total Aprovado (caixa)</th>'}<th>Budget Fatura A</th><th>Gasto Fatura A</th><th>Saldo Fatura A</th><th>% usado</th><th>Acumulado budget</th><th>Acumulado gasto</th><th>Pendente aprovação</th><th>Reembolso SIM</th><th>Fatura B</th><th>Lançamentos</th></tr></thead><tbody>` +
       meses.map((m, i) => { acO += orc[i]; acG += gasto[i]; const us = orc[i] ? gasto[i] / orc[i] * 100 : 0, nl = LP.filter(l => mesDoLanc(l) === m).length;
-        return `<tr class="${i % 2 ? 'alt' : ''}"><td><b>${esc(mesTxt(m))}</b></td><td class="num">${brl(orc[i])}</td><td class="num">${brl(gasto[i])}</td><td class="num${orc[i] - gasto[i] < 0 ? ' neg' : ''}">${brl(orc[i] - gasto[i])}</td>
+        return `<tr class="${i % 2 ? 'alt' : ''}"><td><b>${esc(mesTxt(m))}</b></td>${coord || !RESUMO_CX ? '' : `<td class="num">${brl(RESUMO_CX[i].orc)}</td><td class="num">${brl(RESUMO_CX[i].ap)}</td>`}<td class="num">${brl(orc[i])}</td><td class="num">${brl(gasto[i])}</td><td class="num${orc[i] - gasto[i] < 0 ? ' neg' : ''}">${brl(orc[i] - gasto[i])}</td>
           <td>${pctTxt(Math.round(us * 10) / 10)}<div class="barra"><i class="${us > 100 ? 'estour' : us > 85 ? 'alto' : ''}" style="width:${Math.min(us, 100)}%"></i></div></td>
           <td class="num">${brl(acO)}</td><td class="num">${brl(acG)}</td><td class="num">${pend[i] ? brl(pend[i]) : ''}</td><td class="num">${reemb[i] ? brl(reemb[i]) : ''}</td><td class="num">${fatB[i] ? brl(fatB[i]) : ''}</td><td class="c">${nl}</td></tr>`; }).join('') +
-      `<tr class="tot"><td>Total</td><td class="num">${brl(totO)}</td><td class="num">${brl(totG)}</td><td class="num${totO - totG < 0 ? ' neg' : ''}">${brl(totO - totG)}</td><td>${pctTxt(totO ? Math.round(totG / totO * 1000) / 10 : 0)}</td><td></td><td></td>
+      `<tr class="tot"><td>Total</td>${coord || !RESUMO_CX ? '' : `<td class="num">${brl(RESUMO_CX.reduce((a, c) => a + c.orc, 0))}</td><td class="num">${brl(RESUMO_CX.reduce((a, c) => a + c.ap, 0))}</td>`}<td class="num">${brl(totO)}</td><td class="num">${brl(totG)}</td><td class="num${totO - totG < 0 ? ' neg' : ''}">${brl(totO - totG)}</td><td>${pctTxt(totO ? Math.round(totG / totO * 1000) / 10 : 0)}</td><td></td><td></td>
         <td class="num">${brl(pend.reduce((a, v) => a + v, 0))}</td><td class="num">${brl(reemb.reduce((a, v) => a + v, 0))}</td><td class="num">${brl(fatB.reduce((a, v) => a + v, 0))}</td><td class="c">${LP.length}</td></tr></tbody>`;
     const top = LP.filter(l => aprovado(l) && desconta(l)).sort((a, b) => num(b.valor) - num(a.valor)).slice(0, 10);
     $('#gTop').innerHTML = `<thead><tr><th>Requisição</th><th>Coordenador</th><th>Data</th><th>Mês</th><th>Despesa</th><th>Tipo</th><th>Valor</th></tr></thead><tbody>` +
